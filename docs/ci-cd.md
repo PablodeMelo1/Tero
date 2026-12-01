@@ -7,12 +7,15 @@ seguida de la promoción de una misma release por Dev, Test y Prod. Su definici�
 principal es `.github/workflows/pipeline.yml`; reutiliza `ci.yml` para controles
 y `deploy.yml` para desplegar cada ambiente.
 
-La publicación de las imágenes que se usaron para el despliegue manual en AWS
-está comprobada. La adaptación local del CD reemplaza SSH/Compose por Terraform,
-ECS y Session Manager. Tiene pruebas locales simuladas, pero todavía requiere
-publicar/revisar los cambios, ejecutar sus checks y comprobar la promoción real
-en GitHub/AWS. Los tres ambientes AWS ya funcionan de manera independiente;
-ese resultado se explica en [ECS](ecs.md) y se respalda en [validación](ci-cd-validation.md).
+La adaptación del CD reemplaza SSH/Compose por Terraform, ECS y Session Manager
+y ya está integrada en `main`. Los controles de código, infraestructura,
+imágenes e integración aprobaron en Actions y la publicación en Docker Hub está
+comprobada. La primera promoción real por Dev → Test → Prod se completó con éxito,
+incluida la aprobación humana de Prod y el apagado de cada EC2 al finalizar.
+La release comprobada es `5c1348ad7815488041efd109064aeb505dcad4e6`, en la
+[ejecución 46563935070](https://github.com/PablodeMelo1/Tero/actions/runs/46563935070).
+El funcionamiento se explica en [ECS](ecs.md); los resultados y sus límites
+se respaldan en [validación](ci-cd-validation.md).
 
 ## Qué inicia el flujo
 
@@ -30,10 +33,10 @@ flowchart TD
     Integration --> Gate[Required CI gate]
     Gate --> Publish[Publicar en Docker Hub: solo main]
     Publish --> Manifest[Manifest: commit y seis digests]
-    Manifest --> Dev[Dev: reescaneo, despliegue y smoke]
-    Dev --> Test[Test: reescaneo, despliegue, smoke, E2E y ZAP]
+    Manifest --> Dev[Dev: reescaneo, despliegue, smoke y apagado]
+    Dev --> Test[Test: reescaneo, despliegue, smoke, E2E, ZAP y apagado]
     Test --> Approval[Aprobación humana de Prod]
-    Approval --> Prod[Prod: reescaneo, despliegue y smoke]
+    Approval --> Prod[Prod: reescaneo, despliegue, smoke y apagado]
 ```
 
 Las dependencias de jobs bloquean la publicación o promoción cuando una etapa
@@ -190,6 +193,15 @@ sin restricciones no satisface esa comprobación. Para configurarlos se dispone
 de `github_environments.py`; la protección de la rama también debe exigir PR,
 revisión y el check **Required CI gate**, según los requisitos del equipo.
 
+En **Settings → Environments → AMBIENTE → Deployment branches and tags**, la
+opción debe ser **Selected branches and tags**, con una única regla de tipo
+**Branch** cuyo nombre sea `main`. Configurar los tres ambientes de esa forma;
+Prod debe tener además al menos un **Required reviewer**. `No restriction` no
+satisface la política y el endpoint de reglas requiere habilitar la selección
+de ramas, según la [API de GitHub](https://docs.github.com/en/rest/deployments/branch-policies).
+Cambiar esas opciones permite reintentar los jobs fallidos sin modificar el
+workflow ni volver a publicar la release.
+
 Las credenciales temporales se obtienen de **AWS Details → AWS CLI** con el
 laboratorio activo y se guardan en **Settings → Environments → AMBIENTE →
 Environment secrets**. Los tres ambientes Academy comparten cuenta, por lo que
@@ -200,8 +212,9 @@ El workflow reutilizable recibe `secrets: inherit` y declara el Environment del
 job. Los secretos de Environment prevalecen sobre otros de repositorio con el
 mismo nombre, según [GitHub](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows).
 El job exige que existan los tres valores AWS; el acceso efectivo y la vigencia
-se comprueban al ejecutar. La configuración de los tres Environments fue
-informada como completada; su validación desde este CD sigue pendiente.
+se comprueban al ejecutar. El CD verificó las reglas reales de los tres
+Environments y utilizó sus credenciales Academy en la promoción comprobada.
+GitHub registró la aprobación de `PablodeMelo1` para el Environment Prod.
 
 El laboratorio debe permanecer activo durante las operaciones. Las credenciales
 pueden necesitar renovación antes de aprobar Prod si la espera se prolonga.
@@ -236,7 +249,23 @@ escaneo e integridad de las entradas antes de copiar los locks validados.
 `validate-infra.sh` comprueba formato, esquema y planes con mocks sin crear
 recursos AWS. Los escáneres y pruebas siguen siendo obligatorios en el pipeline.
 
-La primera promoción ECS desde Actions, la instalación firmada del plugin en
-el runner, los permisos Academy de Run Command/port forwarding y los gates de
-esta rama requieren ejecución real. Los resultados locales y de AWS disponibles
-se presentan en [validación de la solución](ci-cd-validation.md).
+La instrumentación nueva incluye `src/telemetry`, compartido por Catalog y
+Orders. Actions suministra ese directorio como contexto Docker nombrado y las
+pruebas Go incluyen su cobertura. Las pruebas Python de scripts incluyen el
+handler Lambda; la normalización conserva ambas ubicaciones para SonarCloud.
+Estos cambios deben aprobar su siguiente CI; los resultados de la promoción
+anterior no los validan.
+
+El módulo de [observabilidad](observability.md) permanece desactivado por defecto.
+Su primera creación y las actualizaciones de Lambda, dashboard o alarmas se
+aplican mediante un plan de infraestructura revisado. El CD mantiene su política
+de actualizar únicamente tarea y servicio: rechaza esos cambios ajenos a una
+release de aplicación. Mantener versionada la activación tras aplicar evita
+proponer la destrucción del módulo en una promoción posterior.
+
+La promoción ECS desde Actions, la instalación firmada del plugin y el acceso
+Academy por Run Command y túneles SSM aprobaron en los tres ambientes. Cada
+ejecución futura debe repetir sus controles con credenciales y base de CVEs
+vigentes. Quedan pendientes el rollback ejercitado, recuperación de backups y
+las mejoras de operación identificadas en
+[validación de la solución](ci-cd-validation.md).

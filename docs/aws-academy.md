@@ -11,7 +11,10 @@ Los tres ambientes fueron comprobados manualmente: ocho contenedores saludables,
 rutas HTTP disponibles, compra completa y recuperación de la misma orden después
 de apagar y encender la EC2. Al cierre operativo confirmado, los tres hosts
 estaban detenidos. La [evidencia consolidada](ci-cd-validation.md) distingue esas
-pruebas reales de las simulaciones locales y del nuevo CD pendiente de ejecución.
+pruebas reales de las simulaciones locales. También se completó una promoción
+real desde GitHub Actions a los tres ambientes, con comprobación del montaje,
+salud, pruebas por SSM y apagado al finalizar cada job. GitHub registra la
+aprobación humana antes de desplegar Prod.
 
 La infraestructura sirve para ejecutar y demostrar la solución con el crédito
 del laboratorio. Tiene una EC2 y una zona de disponibilidad por ambiente;
@@ -223,10 +226,14 @@ Se mantienen las excepciones Checkov acotadas al diseño: Container Insights y
 monitoreo detallado desactivados, administración por SSM con ECS Exec deshabilitado,
 IPv4 pública dinámica, cifrado administrado sin CMK propia, Flow Logs y backups
 pendientes. Las excepciones de logs y filesystem de contenedores se explican en
-[ecs.md](ecs.md). No equivalen a aprobar el análisis remoto de esta rama.
+[ecs.md](ecs.md). El análisis remoto de infraestructura aprobó con esas
+excepciones; no reemplaza los controles operativos que siguen pendientes.
 
 No se incorporaron Fargate, EKS, NAT Gateway, ALB, Elastic IP ni Auto Scaling.
-Quedan la observabilidad completa, backups y restauración probada, TLS/exposición
-final y el componente serverless requerido por el obligatorio. El siguiente
-paso de CI/CD es comprobar la promoción real ya preparada localmente, con los
-permisos y las credenciales vigentes de Academy.
+La [observabilidad y automatización serverless](observability.md) tienen código
+preparado y activación explícita en Prod, todavía sin aplicar ni demostrar en
+AWS. Se reutiliza `LabRole` para Lambda y no se crean roles ni CMK propios;
+trust y permisos adicionales deben verificarse con Academy. Backups y
+restauración probada y TLS/exposición final conservan sus pendientes. La promoción
+desde Actions ya fue comprobada; las ejecuciones futuras requieren una sesión
+Academy activa y sus credenciales vigentes.

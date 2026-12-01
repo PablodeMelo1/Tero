@@ -2,8 +2,8 @@
 
 ## Qué está demostrado
 
-Esta guía reúne los resultados que sostienen el estado de Tero al consolidar
-la documentación el 30/11/2026. Distingue aplicación real en AWS, validaciones
+Esta guía reúne los resultados que sostienen el estado de Tero. Distingue
+aplicación real en AWS, validaciones
 de imágenes y pruebas locales del código de automatización. Los resultados
 corresponden a sus versiones y contexto; no son una garantía sobre una release
 futura ni sobre checks remotos todavía no ejecutados.
@@ -11,11 +11,11 @@ futura ni sobre checks remotos todavía no ejecutados.
 | Objetivo | Evidencia disponible | Alcance pendiente |
 | --- | --- | --- |
 | Imágenes optimizadas y publicadas | Seis imágenes de aplicación por digest; la release publicada alimentó el despliegue manual. | Reescanear futuras releases con la base de CVEs vigente. |
-| Tres ambientes ECS | Recursos y aplicación creados en Dev, Test y Prod; revisión 1 en cada servicio. | Disponibilidad continua, alta disponibilidad y escalado independiente. |
+| Tres ambientes ECS | Recursos y aplicación creados y actualizados mediante CI/CD en Dev, Test y Prod. | Disponibilidad continua, alta disponibilidad y escalado independiente. |
 | Funcionamiento de Tero | Ocho contenedores saludables, cinco rutas HTTP y compra completa por ambiente. | Recorrido visual de navegador y E2E de gestión de Admin en la nube. |
 | Conservación de datos | La misma orden se recuperó después de apagar/encender cada EC2. | Backup/restauración, pérdida de volumen y prueba independiente de Redis. |
-| Cierre operativo | Los tres hosts fueron consultados en estado `stopped`. | Comprobar otra vez al renovar Academy, que puede reiniciarlos. |
-| CD hacia ECS | Código publicado en la PR #27; tests de servicios y scripts aprobados en Actions. | Resolver gates de infraestructura y SonarCloud, revisar la PR y ejecutar la promoción completa. |
+| Cierre operativo | Los tres jobs completaron el apagado de sus EC2 tras validar la release. | Comprobar otra vez al renovar Academy, que puede reiniciarlos. |
+| CD hacia ECS | CI, publicación y promoción Dev → Test → aprobación → Prod aprobadas en Actions. | Probar rollback y recuperación; completar las mejoras operativas de cada objetivo. |
 
 La arquitectura y sus decisiones están en [AWS Academy](aws-academy.md) y
 [ECS](ecs.md); los gates y la operación del pipeline están en [CI/CD](ci-cd.md).
@@ -35,13 +35,14 @@ La preparación del bucket también confirmó bloqueo de acceso público y
 configuración de cifrado y versionado. Los outputs identificaron las tres redes,
 EC2 y EBS independientes, registrados en la [tabla de infraestructura](aws-academy.md#identidad-de-los-tres-ambientes).
 
-Los servicios aplicados son `tero-dev:1`, `tero-test:1` y `tero-prod:1`. Las
+Las revisiones iniciales fueron `tero-dev:1`, `tero-test:1` y `tero-prod:1`. Las
 salidas de ECS compartidas mostraron sus ocho contenedores `RUNNING` y `HEALTHY`.
 Session Manager permitió acceder a los hosts. Se recibió evidencia explícita de
 `/srv/tero` montado en XFS en Dev y Test; la salida equivalente de Prod no fue
 compartida, aunque sus pruebas de aplicación y conservación de orden pasaron.
-La verificación del serial y filesystem que incorpora el nuevo CD sigue pendiente
-de ejecución real.
+El CD también verificó filesystem XFS y serial del volumen esperado mediante
+Run Command en los tres ambientes. Sus jobs aprobaron; los logs detallados del
+montaje se conservan en los artefactos de despliegue enlazados más abajo.
 
 ## Pruebas funcionales
 
@@ -169,13 +170,18 @@ usa para la salida HTTPS sin NAT; los tres ambientes tienen `operator_cidrs=[]`,
 no publican DB/Redis ni SSH, y el CD usa túneles SSM. La retención corta limita
 logs y costos del laboratorio; no ofrece un historial de auditoría prolongado.
 Son decisiones de la etapa Academy, con TLS/exposición final y observabilidad
-completa todavía pendientes. Esta justificación no equivale a haber marcado
-los hotspots como revisados en SonarCloud: esa revisión debe realizarse y
-conservarse en el servicio. Ver la distinción de
-[hotspots y su revisión](https://docs.sonarsource.com/sonarqube-cloud/managing-your-projects/issues/reviewing-security-hotspots).
-Para registrar la decisión sobre estos dos puntos en la etapa Academy, el
-revisor puede usar el estado `Safe` después de confirmar esos controles y dejar
-las siguientes justificaciones en su historial de revisión:
+completa todavía pendientes. Esta justificación no equivale a haber cerrado
+los hallazgos en SonarCloud: la decisión debe registrarse en el servicio.
+La interfaz actual del proyecto marca **Security Hotspots** como obsoleto y
+remite los hallazgos a **Issues**; el porcentaje revisado de la pantalla antigua
+no demuestra que el quality gate esté aprobado.
+
+Para conservar estas dos decisiones de la etapa Academy, el revisor debe abrir
+los avisos de la PR en **Issues**, confirmar los controles y registrar la
+aceptación del riesgo mediante `Open` → `Accept`, con las justificaciones
+siguientes. El estado resultante es `Accepted`; no equivale a corregir el código
+ni a declarar un falso positivo. Ver la
+[gestión de estados de issues](https://docs.sonarsource.com/sonarqube-cloud/managing-your-projects/issues/editing).
 
 - **IPv4 pública:** salida HTTPS a servicios AWS y al registro de imágenes sin
   NAT. Los tres ambientes mantienen el ingreso cerrado (`operator_cidrs=[]`),
@@ -193,11 +199,11 @@ esta revisión en SonarCloud.
 | Comprobación | Último resultado disponible |
 | --- | --- |
 | Pruebas `test_ecs_deployment.py` | 22 aprobadas con mocks y archivos temporales. |
-| Suite Python completa | 113 ejecutadas: 112 aprobadas y una prueba previa de Compose con `PermissionError` al abrir un socket HTTP local. |
+| Suite Python completa | 129 ejecutadas: 128 aprobadas y una prueba previa de Compose con `PermissionError` al abrir un socket HTTP local. Incluye las 16 pruebas nuevas de observabilidad. |
 | Preparación compartida de release | CLI y CD generan las mismas variables; entradas inválidas no reemplazan la release previa ni consultan AWS o ejecutan procesos. |
 | Restricción del manifest | Cinco pruebas aprobadas: ubicaciones permitidas, traversal, rutas externas, symlinks y conservación de la release previa. |
 | Instalador SSM | Tres pruebas con herramientas simuladas: HTTPS obligatorio y rechazo de firma o fingerprint incorrectos antes de instalar, con limpieza de temporales. |
-| Cobertura de scripts | CI genera el reporte y aplica el gate de código nuevo en SonarCloud; pendiente para la preparación compartida actual. |
+| Cobertura de scripts | El reporte de CI y el gate de código nuevo en SonarCloud aprobaron para el commit promovido. |
 | Tres workflows YAML | Parseados; acciones por SHA y sintaxis Bash de sus pasos correctas. |
 | Scripts y comandos | AST/compilación Python, sintaxis Bash y revisión de espacios correctas. |
 | Clave pública del plugin | Fingerprint comprobado: `7959637124CE093AD501D47A2C4D4AFF6F6757EE`. |
@@ -219,42 +225,54 @@ este entorno; el código exige firma y versión válidas antes de usarlo.
 Los mocks comprueban lógica y manejo de fallos, no permisos de Academy, tráfico
 por túneles, lectura real del montaje, consumo de crédito ni apagado de EC2.
 
-## Qué falta para cerrar la promoción automática
+## Promoción automática comprobada y límites
 
-Los GitHub Environments fueron informados como configurados y el código está en
-la [PR #27](https://github.com/PablodeMelo1/Tero/pull/27), commit
-`2d50434a513b5bdc3f523b3ae0251221268e8c8f`. La
-[ejecución 46556462451](https://github.com/PablodeMelo1/Tero/actions/runs/46556462451)
-aprobó los tests de los seis servicios, los tests y cobertura de scripts, SAST,
-secretos y dependencias. Esto incluye la prueba con socket que no pudo ejecutarse
-en el sandbox local. No implica que todos los gates estén aprobados.
+La [PR #27](https://github.com/PablodeMelo1/Tero/pull/27) aprobó la
+[ejecución 46560590325](https://github.com/PablodeMelo1/Tero/actions/runs/46560590325)
+sobre `e8d2c259340dc7e4ae1be8db86ecedbaa1b96473`. Pasaron tests de servicios y
+scripts, Terraform, Checkov, SonarCloud, seguridad, construcción y escaneo de
+las seis imágenes, integración, compra E2E y **Required CI gate**. Incluye la
+prueba con socket que el sandbox local no pudo ejecutar.
 
-Terraform quedó bloqueado en formato, antes de validar esquema o ejecutar sus
-tests; Checkov falló y SonarCloud señaló vulnerabilidades nuevas. Las correcciones
-locales del manifest, HTTPS y formato requieren otro análisis remoto. El JSON
-`checkov-terraform.json` del artefacto `security-infrastructure` informa 32
-controles aprobados, nueve omitidos según sus excepciones, cero errores de
-parseo y un único fallo: `CKV_AWS_394`, por consultar zonas sin fijar su identidad.
-La configuración corregida filtra por `zone-name` para conservar `us-east-1a`
-en los tres ambientes, sin añadir una excepción al control. Es el criterio de
-la [regla de Checkov](https://github.com/bridgecrewio/checkov/blob/main/checkov/terraform/checks/data/aws/AWSAvailabilityZonesUnfiltered.py);
-la nueva ejecución del escáner y el plan contra AWS siguen pendientes.
-No se construyeron ni publicaron
-imágenes nuevas ni se ejecutaron despliegues en ese run. Los scripts de
-validación muestran las diferencias de formato y el JSON de Checkov en el log,
-conservando el fallo del comando y los reportes como artefactos.
+El código ya está integrado en `main`. La
+[ejecución 46563935070](https://github.com/PablodeMelo1/Tero/actions/runs/46563935070),
+commit `5c1348ad7815488041efd109064aeb505dcad4e6`, terminó **success** en su
+intento 2: controles de CI, publicación en Docker Hub y los tres despliegues.
+Los logs de cada ambiente confirman esa misma release validada en ECS y
+`Host detenido` al terminar. GitHub registra aprobación de `PablodeMelo1` para
+el Environment `prod`; el usuario también confirmó su intervención. Esto
+demuestra la aprobación del despliegue, sin afirmar una revisión de PR por otra
+persona.
 
-Quedan resolver esos controles, revisar la PR y promover una release por
-Dev → Test → Prod con su aprobación. Se necesita
-conservar la evidencia de revisión, digests, resultados funcionales y apagado de
-cada ambiente, y comprobar los permisos de Run Command y port forwarding con las
-credenciales temporales seleccionadas.
+| Ambiente | Validación exigida por el job aprobado | Evidencia de despliegue |
+| --- | --- | --- |
+| Dev | Cuenta/estado, plan acotado, montaje, revisión/digests, ocho contenedores sanos, smoke y apagado. | [Job Dev](https://github.com/PablodeMelo1/Tero/actions/runs/46563935070/job/142367333797) · [deployment-dev](https://github.com/PablodeMelo1/Tero/actions/runs/46563935070/artifacts/15449265652) |
+| Test | Las mismas validaciones, compra E2E y gates ZAP de UI/Admin antes del apagado. | [Job Test](https://github.com/PablodeMelo1/Tero/actions/runs/46563935070/job/142368269872) · [deployment-test](https://github.com/PablodeMelo1/Tero/actions/runs/46563935070/artifacts/15448522230) |
+| Prod | Aprobación humana, verificaciones del despliegue, smoke y apagado. | [Job Prod](https://github.com/PablodeMelo1/Tero/actions/runs/46563935070/job/142369816843) · [deployment-prod](https://github.com/PablodeMelo1/Tero/actions/runs/46563935070/artifacts/15449460754) |
+
+El [manifest de la release](https://github.com/PablodeMelo1/Tero/actions/runs/46563935070/artifacts/15446438599)
+vincula commit y seis digests. Cada artefacto de ambiente contiene los reportes
+del flujo: `deployment.json`, `shutdown.json`, logs Terraform, montaje y pruebas;
+Test agrega E2E y ZAP. Se verificaron los estados de jobs, sus logs de ejecución,
+la aprobación y los metadatos de artefactos. Los ZIP no se descomprimieron en
+esta revisión, por lo que no se transcriben nuevas revisiones ECS, IDs de órdenes
+ni resultados numéricos de los reportes internos.
+
+Las restricciones de los tres Environments aprobaron la consulta de reglas
+reales. También aprobaron la instalación firmada del plugin SSM y las operaciones
+de Run Command y port forwarding con Academy. El resultado describe esa sesión
+y release, no garantiza permisos futuros ni el saldo disponible del laboratorio.
+El apagado comprobado pertenece al cierre de cada job; renovar Academy o una
+operación posterior puede volver a encender las instancias. Se conservaron los
+discos, que continúan facturándose.
 
 Un fallo E2E/DAST o de apagado debe bloquear la promoción. La revocación de
 Academy puede impedir cleanup; la [guía CI/CD](ci-cd.md#encendido-apagado-y-tratamiento-de-fallos)
 explica la intervención necesaria. El workflow manual de rollback está postergado
 y tampoco se ejercitó un rollback real de ECS.
 
-La observabilidad completa, TLS/exposición final, backups/restauración, componente
-serverless y otras evidencias del obligatorio se mantienen como pendientes de
-sus objetivos, sin darlos por cumplidos a partir de estos resultados.
+La [observabilidad y componente serverless](observability.md) tienen una nueva
+implementación preparada, con pruebas locales de contratos y privacidad. Su
+despliegue, comprobación de métricas/logs y ensayo de alarmas/Lambda en AWS siguen
+pendientes: esta promoción anterior no los demuestra. TLS/exposición final,
+backups/restauración y otras evidencias del obligatorio conservan sus pendientes.

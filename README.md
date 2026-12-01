@@ -70,11 +70,21 @@ con aprobación humana de Prod. La configuración del CD está adaptada localmen
 a Terraform/ECS, pruebas por túneles SSM e intento de apagado al finalizar.
 Test agrega una compra E2E y ZAP sobre UI y Admin.
 
-La adaptación ECS tiene pruebas locales simuladas; su primera promoción real
-desde Actions sigue pendiente. El despliegue manual en AWS y la publicación de
-la release validada son evidencias independientes de esa automatización.
+La promoción real desde Actions aprobó CI, publicación y despliegue en los tres
+ambientes, incluida la aprobación humana de Prod y el apagado de los hosts.
 Configuración, gates, credenciales temporales y tratamiento de fallos están en
 [CI/CD](docs/ci-cd.md), y los resultados en [validación](docs/ci-cd-validation.md).
+
+## Observabilidad preparada
+
+Los seis servicios incorporan logs HTTP JSON sin datos sensibles. El código
+Terraform permite activar en Prod un dashboard, dos alarmas de CPU/memoria y una
+Lambda que publica avisos operativos en SNS, con registro CloudWatch y cola de
+fallos. La activación es explícita y está deshabilitada por defecto. Falta aplicar
+esta infraestructura y demostrar métricas, logs y alarmas reales en AWS; la
+release cloud comprobada es anterior a estos cambios. La
+[guía de observabilidad y serverless](docs/observability.md) explica arquitectura,
+runbooks, pruebas y límites.
 
 ## Desarrollo local
 
@@ -116,6 +126,7 @@ la operación de los ambientes AWS.
 ```text
 Tero/
 ├── src/                    # Los seis microservicios y sus Dockerfiles
+│   └── telemetry/          # Contrato Go compartido de logs y middleware HTTP
 ├── .github/workflows/      # Pipeline, controles y despliegue reutilizable
 ├── .ci/                    # Políticas y configuración de herramientas
 ├── infra/                  # Módulos, variables y backends de Terraform
@@ -129,9 +140,9 @@ Tero/
 
 ## Alcance pendiente
 
-Quedan ejecutar la promoción ECS desde GitHub y comprobar sus permisos y gates,
-además de los objetivos de observabilidad completa, serverless, TLS/exposición
-final, backups/restauración y rollback ejercitado. Las pruebas funcionales
+La promoción ECS desde GitHub ya fue comprobada. Quedan aplicar y demostrar el
+bloque preparado de observabilidad/serverless, además de TLS/exposición final,
+backups/restauración y rollback ejercitado. Las pruebas funcionales
 actuales son por HTTP/API; el recorrido visual de navegador y el E2E cloud de
 administración no están automatizados.
 

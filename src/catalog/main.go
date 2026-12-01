@@ -17,6 +17,8 @@ import (
 	"retail-store/catalog/middleware"
 	"retail-store/catalog/repository"
 
+	"retail-store/telemetry"
+
 	"github.com/gin-gonic/gin"
 	"github.com/sethvargo/go-envconfig/pkg/envconfig"
 	ginprometheus "github.com/zsais/go-gin-prometheus"
@@ -50,6 +52,7 @@ func main() {
 		}
 		return
 	}
+	telemetry.Configure("catalog")
 	ctx := context.Background()
 
 	_, otelPresent := os.LookupEnv("OTEL_SERVICE_NAME")
@@ -57,36 +60,34 @@ func main() {
 	if otelPresent {
 		_, err := initTracer(ctx)
 		if err != nil {
-			log.Fatal(err)
+			telemetry.Fatal("tracer_initialization_failed")
 		}
 	}
 
 	var config config.AppConfiguration
 	if err := envconfig.Process(ctx, &config); err != nil {
-		log.Fatal(err)
+		telemetry.Fatal("configuration_invalid")
 	}
 
 	db, err := repository.NewRepository(config.Database)
 	if err != nil {
-		log.Fatal(err)
+		telemetry.Fatal("database_initialization_failed")
 	}
 
 	api, err := api.NewCatalogAPI(db)
 	if err != nil {
-		log.Fatal(err)
+		telemetry.Fatal("catalog_initialization_failed")
 	}
 
 	r := gin.New()
-	r.Use(gin.LoggerWithConfig(gin.LoggerConfig{
-		SkipPaths: []string{"/health"},
-	}))
+	r.Use(telemetry.RequestLog())
 
 	p := ginprometheus.NewPrometheus("gin")
 	p.Use(r)
 
 	c, err := controller.NewController(api)
 	if err != nil {
-		log.Fatalln("Error creating controller", err)
+		telemetry.Fatal("controller_initialization_failed")
 	}
 
 	chaosController := middleware.NewChaosController()
@@ -135,7 +136,7 @@ func main() {
 	// it won't block the graceful shutdown handling below
 	go func() {
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			log.Fatalf("listen: %s\n", err)
+			telemetry.Fatal("http_listen_failed")
 		}
 	}()
 
@@ -154,7 +155,7 @@ func main() {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if err := srv.Shutdown(ctx); err != nil {
-		log.Fatal("Server forced to shutdown:", err)
+		telemetry.Fatal("http_shutdown_failed")
 	}
 
 	log.Println("Server exiting")

@@ -26,6 +26,8 @@ services:
   catalog:
     build:
       context: ./src/catalog
+      additional_contexts:
+        telemetry: ./src/telemetry
     environment:
       GIN_MODE: release
       RETAIL_CATALOG_PERSISTENCE_PROVIDER: postgres
@@ -57,6 +59,8 @@ services:
   orders:
     build:
       context: ./src/orders
+      additional_contexts:
+        telemetry: ./src/telemetry
     environment:
       GIN_MODE: release
       RETAIL_ORDERS_PERSISTENCE_ENDPOINT: db:5432

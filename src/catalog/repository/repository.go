@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 	"gorm.io/driver/postgres"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
 	"gorm.io/plugin/opentelemetry/tracing"
 )
 
@@ -39,11 +41,11 @@ func createPostgreSQLDatabase(config config.DatabaseConfiguration) (*gorm.DB, er
 	var err error
 
 	for i := 0; i < 6; i++ {
-		db, err = gorm.Open(postgres.Open(dsn), &gorm.Config{})
+		db, err = gorm.Open(postgres.Open(dsn), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 		if err == nil {
 			return db, nil
 		}
-		fmt.Printf("Waiting for PostgreSQL to be ready... (%v)\n", err)
+		slog.Warn("database_retry")
 		time.Sleep(5 * time.Second)
 	}
 
@@ -56,11 +58,11 @@ func NewRepository(config config.DatabaseConfiguration) (CatalogRepository, erro
 
 	switch config.Type {
 	case "postgres":
-		fmt.Printf("Using postgres database %s\n", config.Endpoint)
+		slog.Info("database_postgres_selected")
 		db, err = createPostgreSQLDatabase(config)
 	default:
-		fmt.Println("Using in-memory database")
-		db, err = gorm.Open(sqlite.Open("file::memory:?cache=shared"), &gorm.Config{})
+		slog.Info("database_memory_selected")
+		db, err = gorm.Open(sqlite.Open("file::memory:?cache=shared"), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	}
 
 	if err != nil {
@@ -68,25 +70,25 @@ func NewRepository(config config.DatabaseConfiguration) (CatalogRepository, erro
 	}
 
 	if err := db.Use(tracing.NewPlugin(tracing.WithoutMetrics())); err != nil {
-		panic(err)
+		return nil, fmt.Errorf("database tracing initialization failed")
 	}
 
-	fmt.Println("Running database migration...")
+	slog.Info("database_migration_started")
 
 	// Migrate the schema
 	db.AutoMigrate(&model.Product{})
 
-	fmt.Println("Database migration complete")
+	slog.Info("database_migration_completed")
 
 	products, err := LoadProductData()
 	if err != nil {
-		fmt.Printf("Error: %v\n", err)
+		slog.Error("catalog_seed_failed")
 		return nil, err
 	}
 
 	tags, err := LoadProductTagData()
 	if err != nil {
-		fmt.Printf("Error: %v\n", err)
+		slog.Error("catalog_seed_failed")
 		return nil, err
 	}
 

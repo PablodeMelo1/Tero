@@ -120,3 +120,23 @@ variable "application_images" {
     error_message = "Usar exactamente las seis imagenes Docker Hub por digest del manifest."
   }
 }
+
+variable "enable_observability" {
+  description = "Dashboard, dos alarmas y Lambda/SNS en Prod. Activar tras revisar el plan y permisos de LabRole."
+  type        = bool
+  default     = false
+  validation {
+    condition     = !var.enable_observability || (var.environment == "prod" && var.enable_application)
+    error_message = "La observabilidad operativa requiere la aplicacion habilitada en Prod."
+  }
+}
+
+variable "observability_thresholds" {
+  description = "Porcentajes CPU/memoria de ECS. Cambios temporales solo para un ensayo revisado; restaurar 80/85 al cerrar."
+  type        = object({ cpu = number, memory = number })
+  default     = { cpu = 80, memory = 85 }
+  validation {
+    condition     = alltrue([for threshold in values(var.observability_thresholds) : threshold > 0 && threshold <= 100])
+    error_message = "Los umbrales deben ser mayores que cero y como maximo 100 por ciento."
+  }
+}

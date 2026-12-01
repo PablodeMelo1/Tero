@@ -5,8 +5,8 @@
 Cada ambiente ejecuta una instalación de Tero mediante un servicio ECS sobre
 su EC2. El servicio mantiene una tarea con ocho contenedores: seis microservicios,
 PostgreSQL y Redis. Dev, Test y Prod tienen datos y secretos propios, y fueron
-validados manualmente con la misma release. Al terminar quedaron detenidos para
-cuidar el crédito de Academy.
+validados manualmente y mediante una promoción real de CI/CD. Al terminar cada
+job, su EC2 quedó detenida para cuidar el crédito de Academy.
 
 La definición de tarea describe imágenes, recursos, dependencias, secretos y
 montajes. Una tarea es la ejecución de esa definición; el servicio mantiene su
@@ -14,10 +14,11 @@ cantidad deseada y reemplaza tareas que fallan. La EC2 aporta la capacidad donde
 se ejecutan y el clúster agrupa esa capacidad. Estos componentes están definidos
 en `infra/modules/ecs-app` y `infra/modules/ecs-host`.
 
-La adaptación del CD a ECS está preparada localmente y tiene pruebas simuladas.
-Su primera ejecución real desde GitHub Actions sigue pendiente. Las evidencias
-manuales de AWS no demuestran por sí solas esa automatización; los resultados
-están centralizados en [validación](ci-cd-validation.md).
+El CD de GitHub Actions ya promovió la misma release a Dev, Test y Prod con
+éxito, verificando montaje, revisión, ocho contenedores saludables, digests y
+pruebas por SSM. Test agregó compra E2E y ZAP; Prod requirió aprobación humana.
+La evidencia manual, los mocks y la automatización comprobada están
+centralizados en [validación](ci-cd-validation.md).
 
 ## Recorrido de una solicitud
 
@@ -91,7 +92,9 @@ PostgreSQL 16 Alpine y Redis 7 Alpine también están fijados por digest en la
 plantilla de tarea, pero no forman parte de las seis imágenes publicadas por el
 equipo. La familia de tarea es `tero-dev`, `tero-test` o `tero-prod`; sus revisiones
 son configuraciones registradas en ECS, no números de versión del producto.
-La revisión comprobada manualmente en cada ambiente es la 1.
+La revisión inicial comprobada manualmente en cada ambiente fue la 1. El CD
+compara la revisión realmente ejecutada con el ARN obtenido tras el apply; su
+valor para una release se conserva en `deployment.json` del ambiente.
 
 | Runtime de aplicación | Diseño de la imagen final |
 | --- | --- |
@@ -151,12 +154,17 @@ valores ya cargados en una tarea en ejecución.
 
 Los ocho contenedores envían logs al grupo `/tero/AMBIENTE/application` de
 CloudWatch, con retención de tres días y cifrado administrado. Cada flujo permite
-identificar el contenedor. La centralización está configurada; normalizar el
-formato estructurado, completar métricas, dashboard y alertas sigue pendiente.
+identificar el contenedor. El código nuevo agrega `TERO_ENVIRONMENT` y logs JSON
+de solicitudes en los seis servicios, con rutas de plantilla y sin cuerpos,
+cabeceras ni identificadores de clientes. PostgreSQL y Redis conservan su formato
+nativo. La release AWS comprobada es anterior a esta instrumentación: falta
+promover las imágenes y verificar allí los registros. El dashboard, las métricas
+seleccionadas, alarmas y Lambda preparados se explican en
+[observabilidad](observability.md), con sus pruebas y límites.
 
 ## Promoción de una release
 
-El CD preparado sigue este recorrido:
+El CD comprobado sigue este recorrido:
 
 **Release aprobada → plan del ambiente → host encendido → montaje comprobado →
 apply de la tarea/servicio → revisión y salud comprobadas → pruebas por SSM →
@@ -229,9 +237,9 @@ cambios de esquema deben mantener compatibilidad o tener recuperación propia.
 Esta etapa no ofrece alta disponibilidad, escalado independiente, TLS final ni
 actualizaciones sin interrupción. Se comprobó conservación de una orden por
 ambiente, no restauración de backups, durabilidad frente a pérdida del volumen,
-rendimiento bajo carga ni persistencia independiente de Redis. La salida
-explícita de `findmnt` de Prod no fue compartida; el CD preparado incorpora una
-comprobación de filesystem y serial EBS que todavía requiere ejecución real.
+rendimiento bajo carga ni persistencia independiente de Redis. La comprobación
+de filesystem y serial del EBS por Run Command aprobó en los tres jobs del CD;
+no equivale a restaurar o recuperar un disco perdido.
 
 Referencias: [parámetros de tareas EC2](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_definition_parameters_ec2.html),
 [secretos de Parameter Store](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/secrets-envvar-ssm-paramstore.html)
