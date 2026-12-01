@@ -12,6 +12,7 @@ necesarias para mantenerlo, sin depender de una crónica del trabajo.
 | [Infraestructura AWS Academy](aws-academy.md) | ¿Cómo quedaron separados Dev, Test y Prod, y por qué se eligieron esos recursos? |
 | [Aplicación en ECS](ecs.md) | ¿Cómo corren los ocho contenedores y qué pasa con versiones, secretos, datos y reinicios? |
 | [CI/CD](ci-cd.md) | ¿Cómo se valida, publica y promueve una release y qué bloquea su avance? |
+| [Observabilidad y serverless](observability.md) | ¿Qué instrumentación y recursos están preparados, cómo se prueban y qué falta aplicar en AWS? |
 | [Validación y evidencia](ci-cd-validation.md) | ¿Qué se comprobó realmente y qué falta demostrar? |
 
 ## Estado consolidado
@@ -21,17 +22,21 @@ necesarias para mantenerlo, sin depender de una crónica del trabajo.
 | Containerización | Seis imágenes optimizadas y referencias inmutables publicadas para la release validada. |
 | Infraestructura | Tres ambientes AWS con redes, clústeres, hosts, secretos, discos y estados propios. |
 | Aplicación en AWS | Ocho contenedores sanos, cinco rutas HTTP, compra y conservación de una orden tras apagar/encender en cada ambiente. |
-| Operación económica | Último estado confirmado: las tres EC2 detenidas; los discos conservados siguen consumiendo crédito. |
-| CD hacia ECS | Código en la PR #27, tests de servicios y scripts aprobados en Actions; gates de infraestructura y calidad pendientes. |
+| Operación económica | Los tres jobs de despliegue confirmaron el apagado de sus EC2 al terminar; se conservan discos y datos. |
+| CD hacia ECS | Promoción real aprobada en Actions: Dev → Test → aprobación humana → Prod, con validación y apagado por ambiente. |
+| Observabilidad y serverless | Código preparado: logs JSON, dashboard, dos alarmas y Lambda/SNS con cola de fallos. Despliegue y demostración AWS pendientes. |
 
-La misma release fue comprobada manualmente en los tres ambientes. Promover
+La misma release fue promovida por el pipeline a los tres ambientes. Promover
 código y separar sus datos son responsabilidades distintas: el pipeline mueve
 imágenes y cada ambiente conserva sus secretos y almacenamiento.
 
-La configuración de los tres GitHub Environments fue informada como completada.
-Quedan resolver los gates y revisar la PR #27, y comprobar la primera promoción ECS.
-Las guías también identifican los objetivos pendientes de observabilidad,
-serverless, TLS, backups y recuperación, sin presentarlos como implementados.
+Las restricciones de ramas de los tres GitHub Environments se verificaron
+desde el CD y GitHub registró la aprobación de Pablo para Prod. La
+[evidencia consolidada](ci-cd-validation.md#promoción-automática-comprobada-y-límites)
+identifica el commit, los jobs y los artefactos de esta validación.
+La [guía de observabilidad](observability.md) distingue la implementación local
+de su aplicación y demostración pendientes en AWS. TLS, backups y recuperación
+también conservan sus pendientes propios.
 
 ## Criterio de mantenimiento
 

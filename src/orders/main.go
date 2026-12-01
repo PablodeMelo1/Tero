@@ -2,17 +2,20 @@ package main
 
 import (
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"strings"
 	"time"
+
+	"retail-store/telemetry"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	ginprometheus "github.com/zsais/go-gin-prometheus"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
 )
 
 type ShippingAddress struct {
@@ -68,26 +71,28 @@ func main() {
 		}
 		return
 	}
+	telemetry.Configure("orders")
 	dsn := buildDSN()
 
 	var err error
 	for i := 0; i < 6; i++ {
-		db, err = gorm.Open(postgres.Open(dsn), &gorm.Config{})
+		db, err = gorm.Open(postgres.Open(dsn), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 		if err == nil {
 			break
 		}
-		fmt.Printf("Waiting for PostgreSQL... (%v)\n", err)
+		slog.Warn("database_retry")
 		time.Sleep(5 * time.Second)
 	}
 	if err != nil {
-		log.Fatal("Failed to connect to database:", err)
+		telemetry.Fatal("database_connection_failed")
 	}
 
 	if err := db.AutoMigrate(&Order{}, &OrderItem{}); err != nil {
-		log.Fatal("Failed to migrate schema:", err)
+		telemetry.Fatal("database_migration_failed")
 	}
 
-	r := gin.Default()
+	r := gin.New()
+	r.Use(telemetry.RequestLog())
 
 	p := ginprometheus.NewPrometheus("gin")
 	p.Use(r)
@@ -101,7 +106,7 @@ func main() {
 
 	port := getEnv("PORT", "8080")
 	if err := r.Run(":" + port); err != nil {
-		log.Fatal(err)
+		telemetry.Fatal("http_listen_failed")
 	}
 }
 

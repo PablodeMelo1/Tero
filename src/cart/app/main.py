@@ -4,6 +4,9 @@ from fastapi import FastAPI
 from prometheus_fastapi_instrumentator import Instrumentator
 from app.config import settings
 from app.router import router
+from app.observability import configure_logs, RequestLogMiddleware
+
+configure_logs()
 
 
 @asynccontextmanager
@@ -18,6 +21,7 @@ async def lifespan(application: FastAPI):
 
 
 app = FastAPI(title="Cart Service", lifespan=lifespan)
+app.add_middleware(RequestLogMiddleware)
 
 
 @app.get("/topology")

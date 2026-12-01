@@ -3,6 +3,11 @@ output "environment" {
   value       = var.environment
 }
 
+output "observability" {
+  description = "Dashboard, alarmas, Lambda, SNS y cola de fallos; null hasta habilitar observabilidad."
+  value       = length(module.observability) == 1 ? module.observability[0].operations : null
+}
+
 output "application" {
   description = "Servicio, revision y logs de Tero; null mientras la aplicacion no este habilitada."
   value = var.enable_application ? {

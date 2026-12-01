@@ -17,6 +17,7 @@ class InfrastructureValidationTests(unittest.TestCase):
             (root / 'scripts').mkdir()
             (root / 'infra/modules/ecs-host').mkdir(parents=True)
             (root / 'infra/modules/ecs-app').mkdir(parents=True)
+            (root / 'infra/modules/observability').mkdir(parents=True)
             (root / 'bin').mkdir()
             shutil.copy(ROOT / 'scripts/validate-infra.sh', root / 'scripts/validate-infra.sh')
             binary = root / 'bin/terraform'
@@ -50,7 +51,7 @@ elif args[0].startswith('-chdir=infra/modules/') and args[1] == 'init':
             self.assertEqual(result.returncode, 0, result.stderr)
             calls = [json.loads(line) for line in (root / 'calls.jsonl').read_text().splitlines()]
             self.assertTrue(all(c['data_dir'] is None and c['workspace'] == 'default' for c in calls))
-            self.assertEqual(sum(c['args'][-1] == 'test' for c in calls), 3)
+            self.assertEqual(sum(c['args'][-1] == 'test' for c in calls), 4)
             self.assertTrue((root / 'infra/modules/ecs-host/.terraform/providers').is_symlink())
             self.assertTrue((root / 'infra/modules/ecs-app/.terraform/providers').is_symlink())
             self.assertEqual(len(list(root.rglob('verified-provider'))), 1)

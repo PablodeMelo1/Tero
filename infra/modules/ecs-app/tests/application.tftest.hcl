@@ -34,6 +34,12 @@ run "single_writer_and_environment_placement" {
     condition     = alltrue([for constraint in aws_ecs_service.app.placement_constraints : constraint.expression == "attribute:environment == dev"])
     error_message = "La tarea solo puede ir a un host de su ambiente."
   }
+  assert {
+    condition = alltrue([for container in jsondecode(aws_ecs_task_definition.app.container_definitions) :
+      length([for entry in container.environment : entry if entry.name == "TERO_ENVIRONMENT" && entry.value == "dev"]) == 1
+    ])
+    error_message = "Cada contenedor debe identificar el ambiente sin depender de valores de desarrollo."
+  }
 }
 
 run "persistent_paths_and_short_log_retention" {

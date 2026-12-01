@@ -4,8 +4,10 @@ import jwt from 'jsonwebtoken';
 import { Pool } from 'pg';
 import crypto from 'crypto';
 import path from 'path';
+import { adminError, adminEvent, auditRequest, safeAsync } from './observability';
 
 export const app = express();
+app.use(auditRequest);
 app.use(express.json());
 app.use(cookieParser());
 
@@ -76,7 +78,7 @@ app.get('/auth/me', requireAuth, (_req: Request, res: Response): void => {
 
 // ── Products CRUD ──────────────────────────────────────────────────────────
 
-app.get('/admin/api/products', requireAuth, async (_req: Request, res: Response): Promise<void> => {
+app.get('/admin/api/products', requireAuth, safeAsync(async (_req: Request, res: Response): Promise<void> => {
   const { rows } = await catalogDb.query(`
     SELECT p.id, p.name, p.description, p.price,
            COALESCE(array_agg(pt.tag_name) FILTER (WHERE pt.tag_name IS NOT NULL), '{}') AS tags
@@ -86,9 +88,9 @@ app.get('/admin/api/products', requireAuth, async (_req: Request, res: Response)
     ORDER BY p.name
   `);
   res.json(rows);
-});
+}));
 
-app.post('/admin/api/products', requireAuth, async (req: Request, res: Response): Promise<void> => {
+app.post('/admin/api/products', requireAuth, safeAsync(async (req: Request, res: Response): Promise<void> => {
   const { name, description, price } = req.body as { name?: string; description?: string; price?: number };
   if (!name || price === undefined) { res.status(400).json({ error: 'name and price are required' }); return; }
   const id = crypto.randomUUID().replace(/-/g, '').slice(0, 26).toUpperCase();
@@ -97,9 +99,9 @@ app.post('/admin/api/products', requireAuth, async (req: Request, res: Response)
     [id, name.trim(), (description || '').trim(), price],
   );
   res.status(201).json({ id, name, description, price });
-});
+}));
 
-app.put('/admin/api/products/:id', requireAuth, async (req: Request, res: Response): Promise<void> => {
+app.put('/admin/api/products/:id', requireAuth, safeAsync(async (req: Request, res: Response): Promise<void> => {
   const { name, description, price } = req.body as { name?: string; description?: string; price?: number };
   if (!name || price === undefined) { res.status(400).json({ error: 'name and price are required' }); return; }
   const { rowCount } = await catalogDb.query(
@@ -108,17 +110,17 @@ app.put('/admin/api/products/:id', requireAuth, async (req: Request, res: Respon
   );
   if (!rowCount) { res.status(404).json({ error: 'Product not found' }); return; }
   res.json({ ok: true });
-});
+}));
 
-app.delete('/admin/api/products/:id', requireAuth, async (req: Request, res: Response): Promise<void> => {
+app.delete('/admin/api/products/:id', requireAuth, safeAsync(async (req: Request, res: Response): Promise<void> => {
   await catalogDb.query('DELETE FROM product_tags WHERE product_id = $1', [req.params.id]);
   await catalogDb.query('DELETE FROM products WHERE id = $1', [req.params.id]);
   res.json({ ok: true });
-});
+}));
 
 // ── Orders (read-only) ─────────────────────────────────────────────────────
 
-app.get('/admin/api/orders', requireAuth, async (_req: Request, res: Response): Promise<void> => {
+app.get('/admin/api/orders', requireAuth, safeAsync(async (_req: Request, res: Response): Promise<void> => {
   const { rows } = await ordersDb.query(`
     SELECT o.id, o.created_at, o.first_name, o.last_name, o.email,
            o.address1, o.city, o.state, o.zip_code,
@@ -139,7 +141,7 @@ app.get('/admin/api/orders', requireAuth, async (_req: Request, res: Response): 
     ORDER BY o.created_at DESC
   `);
   res.json(rows);
-});
+}));
 
 // ── Static + health ────────────────────────────────────────────────────────
 
@@ -151,6 +153,7 @@ app.get('*', (_req: Request, res: Response): void => {
 });
 
 const port = parseInt(process.env.PORT || '8080');
+app.use(adminError);
 if (require.main === module) {
-  app.listen(port, () => console.log(`Admin listening on :${port}`));
+  app.listen(port, () => adminEvent('INFO', 'server_started', { port }));
 }

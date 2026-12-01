@@ -4,6 +4,8 @@ go 1.26.0
 
 toolchain go1.26.11
 
+replace retail-store/telemetry => ../telemetry
+
 require (
 	github.com/gin-gonic/gin v1.10.1
 	github.com/sethvargo/go-envconfig v0.1.1
@@ -14,6 +16,7 @@ require (
 	gorm.io/driver/postgres v1.6.0
 	gorm.io/driver/sqlite v1.5.7
 	gorm.io/gorm v1.25.12
+	retail-store/telemetry v0.0.0
 )
 
 require (

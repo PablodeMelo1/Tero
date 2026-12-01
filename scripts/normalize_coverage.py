@@ -33,7 +33,8 @@ def normalize(service):
         ))
     elif service in ('catalog', 'orders'):
         report = root / 'coverage.out'
-        report.write_text(report.read_text().replace(f'retail-store/{service}/', str(root) + '/'))
+        report.write_text(report.read_text().replace(f'retail-store/{service}/', str(root) + '/')
+                          .replace('retail-store/telemetry/', 'src/telemetry/'))
     elif service in ('cart', 'ci'):
         report = root / 'coverage/coverage.xml' if service == 'cart' else Path('coverage/ci-coverage.xml')
         prefix = root / 'app' if service == 'cart' else Path('scripts')
@@ -42,6 +43,10 @@ def normalize(service):
             source.text = '.'
         for cls in tree.findall('.//class'):
             filename = cls.attrib['filename']
+            if service == 'ci' and (filename == 'handler.py' or filename.startswith('infra/modules/observability/lambda/')):
+                prefix = Path('infra/modules/observability/lambda')
+            elif service == 'ci':
+                prefix = Path('scripts')
             # pytest-cov may emit app/foo.py when multiple source roots exist.
             if service == 'cart' and filename.startswith('app/'):
                 filename = str(root / filename)

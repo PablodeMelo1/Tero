@@ -3,6 +3,7 @@
 import { Injectable, OnModuleDestroy } from '@nestjs/common';
 import { ICheckoutRepository } from './ICheckoutRepository';
 import { Redis } from 'ioredis';
+import { checkoutEvent } from '../../logger';
 
 @Injectable()
 export class RedisCheckoutRepository
@@ -17,7 +18,9 @@ export class RedisCheckoutRepository
   ) {}
 
   private async buildClient(url: string) {
-    return new Redis(url);
+    const client = new Redis(url);
+    client.on('error', () => checkoutEvent('ERROR', 'redis_connection_error'));
+    return client;
   }
 
   async client() {
@@ -47,7 +50,7 @@ export class RedisCheckoutRepository
         this._readClient = null;
       }
     } catch (error) {
-      console.error('Error closing Redis connections:', error);
+      checkoutEvent('ERROR', 'redis_close_failed');
       throw error;
     }
   }
@@ -76,7 +79,7 @@ export class RedisCheckoutRepository
       await client.ping();
       return true;
     } catch (error) {
-      console.error('Redis health check failed:', error);
+      checkoutEvent('ERROR', 'redis_health_failed');
       return false;
     }
   }

@@ -228,14 +228,16 @@ class CoveragePathTests(unittest.TestCase):
             with project() as root:
                 report = root / f'src/{service}/coverage.out'
                 report.parent.mkdir(parents=True)
-                report.write_text(f'mode: atomic\nretail-store/{service}/main.go:1.1,2.2 1 3\n')
+                report.write_text(f'mode: atomic\nretail-store/{service}/main.go:1.1,2.2 1 3\nretail-store/telemetry/http.go:1.1,2.2 1 3\n')
                 self.module.normalize(service)
                 self.assertIn(f'src/{service}/main.go:1.1,2.2 1 3', report.read_text())
+                self.assertIn('src/telemetry/http.go:1.1,2.2 1 3', report.read_text())
 
     def test_python_normalization_accepts_bare_prefixed_and_already_normalized_names(self):
         for service, report_name, prefix, names in [
             ('cart', 'src/cart/coverage/coverage.xml', 'src/cart/app/', ['main.py', 'app/main.py', 'src/cart/app/main.py']),
             ('ci', 'coverage/ci-coverage.xml', 'scripts/', ['sonar_gate.py', 'scripts/sonar_gate.py']),
+            ('ci', 'coverage/ci-coverage.xml', 'infra/modules/observability/lambda/', ['handler.py', 'infra/modules/observability/lambda/handler.py']),
         ]:
             for name in names:
                 with self.subTest(service=service, name=name), project() as root:

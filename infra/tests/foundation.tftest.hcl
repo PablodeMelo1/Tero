@@ -9,6 +9,7 @@ mock_provider "aws" {
     defaults = { names = ["us-east-1a"] }
   }
 }
+mock_provider "archive" {}
 
 variables {
   environment             = "dev"
@@ -72,6 +73,22 @@ run "reject_public_operator_range" {
     operator_cidrs = ["0.0.0.0/0"]
   }
   expect_failures = [var.operator_cidrs]
+}
+
+run "observability_is_opt_in" {
+  command = plan
+  assert {
+    condition     = output.observability == null
+    error_message = "La base no debe crear dashboard, alarmas ni Lambda sin activacion explicita."
+  }
+}
+
+run "observability_requires_running_application_in_prod" {
+  command = plan
+  variables {
+    enable_observability = true
+  }
+  expect_failures = [var.enable_observability]
 }
 
 run "require_pinned_ami_for_compute" {

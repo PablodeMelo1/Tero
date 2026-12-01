@@ -58,3 +58,17 @@ module "application" {
   # El montaje queda preparado por bootstrap; verificarlo antes del primer apply.
   depends_on = [module.host]
 }
+
+module "observability" {
+  source           = "./modules/observability"
+  count            = var.enable_observability && var.enable_application && var.environment == "prod" ? 1 : 0
+  environment      = var.environment
+  account_id       = var.expected_account_id
+  region           = var.aws_region
+  cluster_name     = module.host.cluster_name
+  service_name     = module.application[0].service_name
+  instance_id      = module.host.instance_id
+  application_logs = module.application[0].log_group_name
+  lambda_role_arn  = data.aws_iam_role.lab.arn
+  thresholds       = var.observability_thresholds
+}

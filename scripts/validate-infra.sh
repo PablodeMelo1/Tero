@@ -11,7 +11,7 @@ terraform -chdir=infra test
 
 # CloudShell tiene poco espacio persistente. Reutilizar el provider verificado
 # de la raíz como mirror local desempaquetado, sin descargar otro binario.
-for module in ecs-host ecs-app; do
+for module in ecs-host ecs-app observability; do
   cp -- infra/.terraform.lock.hcl "infra/modules/$module/.terraform.lock.hcl"
   terraform "-chdir=infra/modules/$module" init -backend=false -input=false \
     "-plugin-dir=$root/infra/.terraform/providers"

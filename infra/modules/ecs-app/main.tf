@@ -8,7 +8,7 @@ terraform {
 
 locals {
   parameter_prefix = "arn:aws:ssm:${var.region}:${var.account_id}:parameter/tero/${var.environment}"
-  containers = templatefile("${path.module}/containers.json.tftpl", {
+  containers = jsonencode([for container in jsondecode(templatefile("${path.module}/containers.json.tftpl", {
     image_admin      = var.images.admin
     image_catalog    = var.images.catalog
     image_cart       = var.images.cart
@@ -21,7 +21,11 @@ locals {
     admin_password   = "${local.parameter_prefix}/admin-password"
     admin_jwt_secret = "${local.parameter_prefix}/admin-jwt-secret"
     init_sql_base64  = base64encode(var.initialization_sql)
-  })
+    })) : merge(container, {
+    environment = concat(container.environment, [
+      { name = "TERO_ENVIRONMENT", value = var.environment }
+    ])
+  })])
 }
 
 resource "aws_cloudwatch_log_group" "app" {
