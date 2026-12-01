@@ -33,7 +33,7 @@ class ReleaseTests(unittest.TestCase):
             for name in ('admin', 'catalog', 'cart', 'checkout', 'orders', 'ui')}}
 
     def test_release_keeps_exact_digests_and_environment(self):
-        result = load('prepare-ecs').prepare(self.manifest, self.commit, 'test')
+        result = load('ecs_release').prepare(self.manifest, self.commit, 'test')
         self.assertEqual(result['application_environment'], 'test')
         self.assertEqual(result['application_images'], self.manifest['images'])
         self.assertTrue(result['enable_application'])
@@ -45,7 +45,62 @@ class ReleaseTests(unittest.TestCase):
                                       (self.manifest, 'c' * 40, 'dev'),
                                       (self.manifest, self.commit, '../prod')]:
             with self.subTest(env=env), self.assertRaises(ValueError):
-                load('prepare-ecs').prepare(manifest, commit, env)
+                load('ecs_release').prepare(manifest, commit, env)
+
+    def test_shared_writer_replaces_only_selected_environment_with_exact_release(self):
+        module = load('ecs_release')
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            folder = root / 'infra/environments'
+            folder.mkdir(parents=True)
+            for environment in ('dev', 'test', 'prod'):
+                (folder / f'{environment}.app.tfvars.json').write_text('previous-release')
+            destination = module.write_inputs(self.manifest, self.commit, 'test', root)
+            self.assertEqual(json.loads(destination.read_text()),
+                             module.prepare(self.manifest, self.commit, 'test'))
+            self.assertEqual((folder / 'dev.app.tfvars.json').read_text(), 'previous-release')
+            self.assertEqual((folder / 'prod.app.tfvars.json').read_text(), 'previous-release')
+            self.assertFalse(destination.with_suffix('.json.tmp').exists())
+
+    def test_shared_writer_preserves_previous_release_when_validation_fails(self):
+        module = load('ecs_release')
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            folder = root / 'infra/environments'
+            folder.mkdir(parents=True)
+            destination = folder / 'test.app.tfvars.json'
+            destination.write_text('previous-release')
+            invalid = copy.deepcopy(self.manifest)
+            invalid['images']['ui'] = 'docker.io/example/tero-ui:latest'
+            for data, commit, environment in ((invalid, self.commit, 'test'),
+                                               (self.manifest, '--help', 'test'),
+                                               (self.manifest, self.commit, '../test')):
+                with self.subTest(environment=environment), self.assertRaises(ValueError):
+                    module.write_inputs(data, commit, environment, root)
+                self.assertEqual(destination.read_text(), 'previous-release')
+                self.assertFalse(destination.with_suffix('.json.tmp').exists())
+
+    def test_manual_cli_writes_the_same_inputs_from_both_supported_locations(self):
+        module = load('prepare-ecs')
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'scripts').mkdir()
+            (root / 'release').mkdir()
+            (root / 'infra/environments').mkdir(parents=True)
+            for name in ('manifest.json', 'release/manifest.json'):
+                (root / name).write_text(json.dumps(self.manifest))
+                output = io.StringIO()
+                with self.subTest(name=name), \
+                     patch.object(module, '__file__', str(root / 'scripts/prepare-ecs.py')), \
+                     patch.object(sys, 'argv', ['prepare-ecs.py', 'dev', '--manifest', name,
+                                               '--commit', self.commit]), \
+                     contextlib.redirect_stdout(output):
+                    module.main()
+                result = json.loads((root / 'infra/environments/dev.app.tfvars.json').read_text())
+                self.assertEqual(result['application_images'], self.manifest['images'])
+                self.assertEqual(result['application_commit'], self.commit)
+                self.assertEqual(result['application_environment'], 'dev')
+                self.assertIn('Todavia no se aplicaron cambios en AWS', output.getvalue())
 
 
 class ManifestPathTests(unittest.TestCase):

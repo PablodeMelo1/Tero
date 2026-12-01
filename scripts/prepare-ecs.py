@@ -1,22 +1,10 @@
 """Prepare environment-specific Terraform inputs from an immutable CI release."""
 import argparse
-import json
 from pathlib import Path
 import sys
 
-from manifest import load_manifest, validate
-
-
-def prepare(manifest, commit, environment):
-    if environment not in ('dev', 'test', 'prod'):
-        raise ValueError('Ambiente invalido')
-    validate(manifest, commit)
-    return {
-        'enable_application': True,
-        'application_environment': environment,
-        'application_commit': commit,
-        'application_images': manifest['images'],
-    }
+from ecs_release import write_inputs
+from manifest import load_manifest
 
 
 def main():
@@ -26,12 +14,7 @@ def main():
     parser.add_argument('--commit', required=True)
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
-    result = prepare(load_manifest(args.manifest, root), args.commit, args.environment)
-    destination = root / 'infra/environments' / f'{args.environment}.app.tfvars.json'
-    # Validate before opening the previous release; invalid input cannot replace it.
-    temporary = destination.with_suffix('.json.tmp')
-    temporary.write_text(json.dumps(result, indent=2) + '\n')
-    temporary.replace(destination)
+    destination = write_inputs(load_manifest(args.manifest, root), args.commit, args.environment, root)
     print(f'Release {args.commit} preparada para {args.environment}: {destination}')
     print('Todavia no se aplicaron cambios en AWS. Revisar terraform plan.')
 

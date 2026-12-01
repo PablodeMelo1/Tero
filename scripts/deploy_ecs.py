@@ -12,6 +12,7 @@ import time
 from urllib.error import URLError
 from urllib.request import urlopen
 
+from ecs_release import write_inputs
 from manifest import load_manifest, validate
 
 ACCOUNT = '975050188085'
@@ -213,8 +214,7 @@ class Deployment:
         validate(manifest, commit)
         if self.aws('sts', 'get-caller-identity')['Account'] != ACCOUNT:
             raise ValueError('La sesion AWS pertenece a otra cuenta')
-        self.run(['python3', 'scripts/prepare-ecs.py', self.environment,
-                  '--manifest', str(manifest_path), '--commit', commit])
+        write_inputs(manifest, commit, self.environment, self.root)
         backend = self.root / 'infra/backends' / (self.environment + '.hcl')
         if not backend.exists():
             backend.write_text(backend.with_suffix('.hcl.example').read_text())

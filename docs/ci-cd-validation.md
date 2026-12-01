@@ -146,6 +146,11 @@ recibidas por CLI. Rechaza enlaces simbólicos de archivo o directorio, rutas
 externas y segmentos `..`; una entrada inválida no reemplaza las variables de
 la release anterior. La restricción se aplica también al despliegue antes de
 consultar AWS.
+La generación de variables Terraform se comparte mediante una función entre
+CLI y CD. El despliegue utiliza el objeto JSON ya leído y validado y no reenvía
+la ruta ni el commit a `subprocess.run` para preparar esa release. Las pruebas
+comprueban igualdad de entradas, conservación de otros ambientes y rechazo de
+argumentos maliciosos antes de consultar AWS o lanzar comandos.
 
 Las descargas del plugin SSM limitan el protocolo inicial y las redirecciones a
 HTTPS mediante `--proto '=https'` y `--proto-redir '=https'`, manteniendo la
@@ -167,17 +172,32 @@ Son decisiones de la etapa Academy, con TLS/exposición final y observabilidad
 completa todavía pendientes. Esta justificación no equivale a haber marcado
 los hotspots como revisados en SonarCloud: esa revisión debe realizarse y
 conservarse en el servicio. Ver la distinción de
-[hotspots y su revisión](https://docs.sonarsource.com/sonarqube-for-vs-code/using/security-hotspots).
+[hotspots y su revisión](https://docs.sonarsource.com/sonarqube-cloud/managing-your-projects/issues/reviewing-security-hotspots).
+Para registrar la decisión sobre estos dos puntos en la etapa Academy, el
+revisor puede usar el estado `Safe` después de confirmar esos controles y dejar
+las siguientes justificaciones en su historial de revisión:
+
+- **IPv4 pública:** salida HTTPS a servicios AWS y al registro de imágenes sin
+  NAT. Los tres ambientes mantienen el ingreso cerrado (`operator_cidrs=[]`),
+  sin SSH ni puertos DB/Redis públicos; operación y CD por SSM.
+- **Retención:** tres días de logs operativos para el laboratorio con presupuesto
+  limitado. Se acepta perder el historial anterior; auditoría prolongada y
+  observabilidad de una operación productiva quedan pendientes.
+
+La revisión debe reevaluarse si se abren puertos o se amplía el alcance del
+entorno. Los comentarios `checkov:skip` solo aplican a Checkov y no realizan
+esta revisión en SonarCloud.
 
 ## Validación local del nuevo CD ECS
 
 | Comprobación | Último resultado disponible |
 | --- | --- |
-| Nuevas pruebas `test_ecs_deployment.py` | 21 aprobadas con mocks y archivos temporales. |
-| Suite Python completa | 109 ejecutadas: 108 aprobadas y una prueba previa de Compose con `PermissionError` al abrir un socket HTTP local. |
+| Pruebas `test_ecs_deployment.py` | 22 aprobadas con mocks y archivos temporales. |
+| Suite Python completa | 113 ejecutadas: 112 aprobadas y una prueba previa de Compose con `PermissionError` al abrir un socket HTTP local. |
+| Preparación compartida de release | CLI y CD generan las mismas variables; entradas inválidas no reemplazan la release previa ni consultan AWS o ejecutan procesos. |
 | Restricción del manifest | Cinco pruebas aprobadas: ubicaciones permitidas, traversal, rutas externas, symlinks y conservación de la release previa. |
 | Instalador SSM | Tres pruebas con herramientas simuladas: HTTPS obligatorio y rechazo de firma o fingerprint incorrectos antes de instalar, con limpieza de temporales. |
-| Cobertura diagnóstica de `deploy_ecs.py` | 97 % de líneas con `trace`; no es el gate de cobertura nueva de SonarCloud. |
+| Cobertura de scripts | CI genera el reporte y aplica el gate de código nuevo en SonarCloud; pendiente para la preparación compartida actual. |
 | Tres workflows YAML | Parseados; acciones por SHA y sintaxis Bash de sus pasos correctas. |
 | Scripts y comandos | AST/compilación Python, sintaxis Bash y revisión de espacios correctas. |
 | Clave pública del plugin | Fingerprint comprobado: `7959637124CE093AD501D47A2C4D4AFF6F6757EE`. |

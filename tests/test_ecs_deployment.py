@@ -161,6 +161,7 @@ class Operations(unittest.TestCase):
         self.addCleanup(self.directory.cleanup)
         self.root = Path(self.directory.name)
         (self.root / 'infra/backends').mkdir(parents=True)
+        (self.root / 'infra/environments').mkdir()
         for environment in ('dev', 'test', 'prod'):
             (self.root / f'infra/backends/{environment}.hcl.example').write_text('bucket = "test"')
         self.manifest = self.root / 'manifest.json'
@@ -209,6 +210,12 @@ class Operations(unittest.TestCase):
         self.assertEqual(evidence['status'], 'validated')
         self.assertEqual(evidence['task_definition_arn'], ARN)
         calls = [call.args[0] for call in self.deploy.run.call_args_list]
+        self.assertFalse(any('scripts/prepare-ecs.py' in call for call in calls))
+        self.assertFalse(any('--manifest' in call or '--commit' in call for call in calls))
+        inputs = json.loads((self.root / 'infra/environments/test.app.tfvars.json').read_text())
+        self.assertEqual(inputs['application_commit'], SHA)
+        self.assertEqual(inputs['application_environment'], 'test')
+        self.assertEqual(inputs['application_images'], manifest()['images'])
         self.assertTrue(any('scripts/e2e.py' in call for call in calls))
         self.assertEqual(len([c for c in calls if 'scripts/zap.sh' in c]), 2)
         self.deploy.check_mount.assert_called_once()
@@ -223,6 +230,20 @@ class Operations(unittest.TestCase):
         self.deploy.aws.side_effect = None
         with self.assertRaisesRegex(ValueError, 'otra cuenta'): self.deploy.deploy(self.manifest, SHA)
         with self.assertRaises(ValueError): self.deploy.deploy(self.manifest, 'c' * 40)
+
+    def test_cli_payloads_are_rejected_before_any_aws_or_process_call(self):
+        self.mock_calls()
+        for path, commit in ((Path('--help'), SHA),
+                             (Path('$(touch sentinel)/manifest.json'), SHA),
+                             (Path('../manifest.json'), SHA),
+                             (self.manifest, '--help'),
+                             (self.manifest, '$(touch sentinel)')):
+            with self.subTest(path=path, commit=commit), self.assertRaises(ValueError):
+                self.deploy.deploy(path, commit)
+        self.deploy.run.assert_not_called()
+        self.deploy.aws.assert_not_called()
+        self.assertFalse((self.root / 'sentinel').exists())
+        self.assertFalse((self.root / 'infra/environments/test.app.tfvars.json').exists())
 
     def test_failed_release_after_start_keeps_cleanup_marker_and_blocks_validation(self):
         for flags in ({'rollback': True}, {'wrong_host': True}):
