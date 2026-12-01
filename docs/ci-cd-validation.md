@@ -272,7 +272,56 @@ explica la intervención necesaria. El workflow manual de rollback está posterg
 y tampoco se ejercitó un rollback real de ECS.
 
 La [observabilidad y componente serverless](observability.md) tienen una nueva
-implementación preparada, con pruebas locales de contratos y privacidad. Su
+implementación con CI aprobado, además de pruebas locales de contratos y privacidad. Su
 despliegue, comprobación de métricas/logs y ensayo de alarmas/Lambda en AWS siguen
 pendientes: esta promoción anterior no los demuestra. TLS/exposición final,
 backups/restauración y otras evidencias del obligatorio conservan sus pendientes.
+
+## CI de observabilidad y serverless
+
+La [PR #28](https://github.com/PablodeMelo1/Tero/pull/28) aprobó la
+[ejecución 46731189202](https://github.com/PablodeMelo1/Tero/actions/runs/46731189202)
+en su primer intento, sobre `36b96a823d4f8c4c88195ef800f39fc29e5e4927`.
+La consulta de GitHub confirmó `success` y estos resultados:
+
+| Control | Resultado comprobado en Actions |
+| --- | --- |
+| Servicios y automatización | Suites de los seis servicios y scripts aprobadas, incluido el módulo Go compartido y las pruebas que requieren sockets. |
+| Terraform | Formato, inicialización, validación de esquema y pruebas de infraestructura con mocks aprobadas. No se aplicaron recursos. |
+| Calidad y seguridad | SonarCloud, Semgrep, Gitleaks, Trivy de dependencias y Checkov aprobados. |
+| Contenedores | Seis imágenes construidas y sus seis escaneos aprobados. |
+| Integración | Integración y compra E2E aprobadas con los contenedores del commit. |
+| Gates | `Source checks gate` y `Required CI gate` aprobados. |
+
+Los metadatos de artefactos vinculan esta ejecución con los reportes de
+[calidad](https://github.com/PablodeMelo1/Tero/actions/runs/46731189202/artifacts/15533073679),
+[seguridad de código y dependencias](https://github.com/PablodeMelo1/Tero/actions/runs/46731189202/artifacts/15534345208),
+[infraestructura](https://github.com/PablodeMelo1/Tero/actions/runs/46731189202/artifacts/15532358274)
+e [integración](https://github.com/PablodeMelo1/Tero/actions/runs/46731189202/artifacts/15533591777),
+además de cobertura, seis imágenes y seis reportes de escaneo. No se abrieron
+los ZIP en esta comprobación; no se atribuyen valores numéricos nuevos a sus
+reportes internos.
+
+En esa ejecución de PR, la publicación Docker Hub y los tres despliegues figuran
+`skipped`, como corresponde. La PR #28 se integró después en `main`.
+La [ejecución 46750870259](https://github.com/PablodeMelo1/Tero/actions/runs/46750870259),
+commit `b76c7b46b3ae1af988825158f7641a65e6fcf06b`, aprobó CI y la publicación.
+Su primer intento falló por `ExpiredToken`; el segundo llegó a AWS y falló en
+la comprobación estricta del servicio. El apagado de Dev terminó correctamente;
+Test y Prod quedaron omitidos. La consulta de ECS compartida por el usuario
+mostró `tero-dev:2` en `IN_PROGRESS`, sin un rollback confirmado.
+
+Se corrigió localmente la espera para consultar hasta que la revisión alcance
+`COMPLETED`, en lugar de rechazar inmediatamente el estado `IN_PROGRESS` que
+puede dejar pasar `services-stable`. Se conserva `ecs-service.json` para
+diagnosticar errores o timeout. Las pruebas simulan tareas pendientes, una tarea
+en ejecución con rollout incompleto, finalización, fallo, revisión anterior,
+servicio inválido, timeout y credenciales vencidas. Aprobaron localmente las 26
+pruebas de `test_ecs_deployment.py`, las 25 de `test_ecs_application.py` y las 11
+de `test_pipeline.py`; `git diff --check` no detectó errores. Estas pruebas no
+usan AWS. La corrección debe pasar CI y un nuevo despliegue AWS antes de
+considerar recuperada la promoción.
+
+El módulo de observabilidad sigue desactivado por defecto y sus métricas,
+alarmas y Lambda aún requieren la comprobación real descrita en
+[la guía operativa](observability.md#comprobación-en-prod-y-evidencia).

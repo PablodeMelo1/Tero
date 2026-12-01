@@ -10,12 +10,21 @@ El valor predeterminado es `false`: incorporar este código no crea recursos por
 solo. Dev y Test reciben la instrumentación de aplicación al promover las imágenes;
 dashboard, alarmas, Lambda, SNS y cola de fallos se reservan para Prod.
 
-**Implementación preparada; aplicación y demostración en AWS pendientes.** Las
-pruebas locales usan contratos y clientes simulados. La promoción real registrada
-en [validación](ci-cd-validation.md#promoción-automática-comprobada-y-límites)
+**CI aprobado; aplicación y demostración en AWS pendientes.** La
+[ejecución 46731189202](https://github.com/PablodeMelo1/Tero/actions/runs/46731189202)
+aprobó el commit `36b96a823d4f8c4c88195ef800f39fc29e5e4927`: pruebas, Terraform
+con mocks, seguridad, SonarCloud, builds y escaneos de seis imágenes, integración
+y compra E2E. Tras integrar la PR #28, la
+[ejecución de main 46750870259](https://github.com/PablodeMelo1/Tero/actions/runs/46750870259)
+aprobó CI y publicó las imágenes, pero el reintento de Dev falló al comprobar
+el estado de la revisión. La consulta de ECS compartida mostró `tero-dev:2`
+en `IN_PROGRESS`; Test y Prod no se ejecutaron. La corrección local de la espera
+se explica en [CI/CD](ci-cd.md#cómo-despliega-el-job-ecs).
+La promoción AWS registrada en
+[validación](ci-cd-validation.md#promoción-automática-comprobada-y-límites)
 corresponde a la release anterior y no demuestra esta instrumentación. Todavía
-deben aprobar CI, los builds y escáneres, Terraform, permisos de Academy, datos
-reales del dashboard, disparos de alarmas, procesamiento Lambda y recuperación.
+deben comprobarse permisos de Academy, datos reales del dashboard, disparos de
+alarmas, procesamiento Lambda y recuperación.
 
 Esta guía cubre TERO-050 a TERO-055. Su cierre requiere conservar evidencias reales;
 tener código o forzar un estado de alarma no completa todos esos criterios.
@@ -324,10 +333,15 @@ La suite Python ejecutó
 local; las suites HTTP existentes de UI y
 Admin también requieren sockets que el sandbox bloquea. No se omitieron esos
 controles en CI. Tampoco se ejecutaron aquí builds de contenedores, escáneres ni
-SonarCloud. La ejecución remota inicial de la [PR #28](https://github.com/PablodeMelo1/Tero/pull/28)
-aprobó las pruebas de los seis servicios y Checkov; cada commit corregido debe
-repetir el pipeline completo. El diagrama Mermaid se revisó como código, sin
-comprobar su renderizado. Estos resultados no demuestran un despliegue AWS.
+SonarCloud. En cambio, el runner de la [PR #28](https://github.com/PablodeMelo1/Tero/pull/28)
+aprobó todos esos controles para `36b96a8`, incluida la validación de esquema y
+los planes Terraform con mocks, las suites HTTP y la prueba Python que no puede
+abrir un socket aquí. También aprobó los builds y escaneos de las seis imágenes
+y la integración con compra completa. La
+[evidencia consolidada](ci-cd-validation.md#ci-de-observabilidad-y-serverless)
+identifica alcance y artefactos; cada commit futuro debe repetir sus controles.
+El diagrama Mermaid se revisó como código, sin comprobar su renderizado.
+Estos resultados no demuestran un despliegue AWS.
 
 El bloque sigue parcial hasta aplicar la infraestructura y conservar las pruebas
 reales descritas. Persisten además los límites de la solución general: sin alta

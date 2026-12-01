@@ -24,7 +24,7 @@ necesarias para mantenerlo, sin depender de una crónica del trabajo.
 | Aplicación en AWS | Ocho contenedores sanos, cinco rutas HTTP, compra y conservación de una orden tras apagar/encender en cada ambiente. |
 | Operación económica | Los tres jobs de despliegue confirmaron el apagado de sus EC2 al terminar; se conservan discos y datos. |
 | CD hacia ECS | Promoción real aprobada en Actions: Dev → Test → aprobación humana → Prod, con validación y apagado por ambiente. |
-| Observabilidad y serverless | Código preparado: logs JSON, dashboard, dos alarmas y Lambda/SNS con cola de fallos. Despliegue y demostración AWS pendientes. |
+| Observabilidad y serverless | Código y CI aprobados: logs JSON, dashboard, dos alarmas y Lambda/SNS con cola de fallos. Despliegue y demostración AWS pendientes. |
 
 La misma release fue promovida por el pipeline a los tres ambientes. Promover
 código y separar sus datos son responsabilidades distintas: el pipeline mueve

@@ -70,16 +70,20 @@ def check_plan(plan, manifest, environment):
     return changes
 
 
-def check_service(response, expected_arn, environment):
+def service_ready(response, expected_arn, environment):
     if response.get('failures') or len(response.get('services', [])) != 1:
         raise ValueError('ECS no devolvio el servicio esperado')
     service = response['services'][0]
     deployments = service['deployments']
-    if (service['serviceName'] != 'tero-' + environment or service['status'] != 'ACTIVE'
-            or service['taskDefinition'] != expected_arn or service['desiredCount'] != 1
-            or service['runningCount'] != 1 or service['pendingCount'] != 0
-            or len(deployments) != 1 or deployments[0]['rolloutState'] != 'COMPLETED'
-            or deployments[0]['taskDefinition'] != expected_arn):
+    return (service['serviceName'] == 'tero-' + environment and service['status'] == 'ACTIVE'
+            and service['taskDefinition'] == expected_arn and service['desiredCount'] == 1
+            and service['runningCount'] == 1 and service['pendingCount'] == 0
+            and len(deployments) == 1 and deployments[0]['rolloutState'] == 'COMPLETED'
+            and deployments[0]['taskDefinition'] == expected_arn)
+
+
+def check_service(response, expected_arn, environment):
+    if not service_ready(response, expected_arn, environment):
         raise ValueError('La release no esta estable; comprobar fallos o rollback del circuit breaker')
 
 
@@ -129,6 +133,36 @@ class Deployment:
 
     def outputs(self):
         return identity(json.loads(self.terraform('output')), self.environment)
+
+    def wait_service(self, cluster, expected_arn):
+        # The CLI services-stable waiter only checks deployment/task counts;
+        # one running task can still belong to an IN_PROGRESS rollout.
+        for attempt in range(61):
+            response = self.aws('ecs', 'describe-services', '--cluster', cluster,
+                                '--services', 'tero-' + self.environment)
+            (self.reports / 'ecs-service.json').write_text(json.dumps({
+                'expected_task_definition': expected_arn, 'response': response,
+            }, indent=2) + '\n')
+            if service_ready(response, expected_arn, self.environment):
+                return
+            service = response['services'][0]
+            terminal = (service['serviceName'] != 'tero-' + self.environment
+                        or service['status'] != 'ACTIVE'
+                        or service['taskDefinition'] != expected_arn
+                        or service['desiredCount'] != 1
+                        or any(d.get('taskDefinition') == expected_arn
+                               and d.get('rolloutState') == 'FAILED'
+                               for d in service['deployments']))
+            if terminal:
+                raise ValueError('ECS rechazo la release o cambio de revision; '
+                                 'consultar reports/ecs-service.json')
+            if attempt == 60:
+                raise RuntimeError('Timeout esperando la revision ECS COMPLETED; '
+                                   'consultar reports/ecs-service.json')
+            if attempt == 0:
+                print('Esperando la revision ECS COMPLETED; estado en reports/ecs-service.json',
+                      flush=True)
+            time.sleep(10)
 
     def wait_online(self, instance):
         for _ in range(60):
@@ -239,10 +273,7 @@ class Deployment:
         expected_arn = after['application']['task_definition_arn']
         if after['application']['commit'] != commit or after['instance_id'] != values['instance_id']:
             raise ValueError('Los outputs cambiaron de release o de host')
-        self.run(['aws', 'ecs', 'wait', 'services-stable', '--cluster', values['cluster_name'],
-                  '--services', 'tero-' + self.environment, '--region', REGION])
-        check_service(self.aws('ecs', 'describe-services', '--cluster', values['cluster_name'],
-                               '--services', 'tero-' + self.environment), expected_arn, self.environment)
+        self.wait_service(values['cluster_name'], expected_arn)
         task_arns = self.aws('ecs', 'list-tasks', '--cluster', values['cluster_name'],
                              '--service-name', 'tero-' + self.environment)['taskArns']
         if len(task_arns) != 1:
