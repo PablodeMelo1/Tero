@@ -11,13 +11,11 @@ on:
         required: true
       DOCKERHUB_TOKEN:
         required: true
-      SSH_PRIVATE_KEY:
+      AWS_ACCESS_KEY_ID:
         required: false
-      SSH_KNOWN_HOSTS:
+      AWS_SECRET_ACCESS_KEY:
         required: false
-      DEPLOY_HOST:
-        required: false
-      DEPLOY_USER:
+      AWS_SESSION_TOKEN:
         required: false
 
 permissions:
@@ -31,7 +29,7 @@ jobs:
       deployments: read
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     environment:
       name: ${{ inputs.environment }}
     concurrency:
@@ -69,49 +67,42 @@ jobs:
           while IFS='=' read -r service image; do
             bash scripts/trivy.sh image "$image" "reports/$service.json"
           done < images.env
-      - name: Configure SSH with a pinned host key
-        id: ssh
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
+        with:
+          terraform_version: '1.14.3'
+          terraform_wrapper: false
+      - name: Install verified Session Manager plugin
+        run: bash scripts/install-ssm-plugin.sh
+      - name: Deploy existing Academy host and validate ECS release
         env:
-          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
-          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
+          AWS_REGION: us-east-1
+          AWS_DEFAULT_REGION: us-east-1
+          AWS_PAGER: ''
+          TF_IN_AUTOMATION: 'true'
         run: |
-          : "${SSH_PRIVATE_KEY:?Configure SSH_PRIVATE_KEY in this environment}"
-          : "${SSH_KNOWN_HOSTS:?Configure SSH_KNOWN_HOSTS in this environment}"
-          [[ "$DEPLOY_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]]
-          [[ "$DEPLOY_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
-          install -d -m 700 "$HOME/.ssh"
-          printf '%s\n' "$SSH_PRIVATE_KEY" > "$HOME/.ssh/id_ed25519"
-          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
-          chmod 600 "$HOME/.ssh/id_ed25519" "$HOME/.ssh/known_hosts"
-      - name: Upload release and deploy
+          : "${AWS_ACCESS_KEY_ID:?Configure AWS_ACCESS_KEY_ID from the active Academy session}"
+          : "${AWS_SECRET_ACCESS_KEY:?Configure AWS_SECRET_ACCESS_KEY from the active Academy session}"
+          : "${AWS_SESSION_TOKEN:?Configure AWS_SESSION_TOKEN from the active Academy session}"
+          terraform -chdir=infra init -backend=false -input=false -lockfile=readonly
+          python3 scripts/deploy_ecs.py deploy "$TARGET_ENV" \
+            --manifest manifest.json --commit "$RELEASE_SHA"
+      - name: Stop Academy host after validation or failure
+        if: ${{ always() }}
         env:
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-        run: |
-          target="$DEPLOY_USER@$DEPLOY_HOST"
-          remote="tero/$TARGET_ENV/releases/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "$target" "mkdir -p '$remote'"
-          tar -czf release.tar.gz deploy scripts .ci init-db.sql manifest.json
-          scp -o BatchMode=yes -o StrictHostKeyChecking=yes release.tar.gz "$target:$remote/release.tar.gz"
-          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "$target" \
-            "cd '$remote' && tar -xzf release.tar.gz && RELEASE_SHA='$RELEASE_SHA' bash scripts/deploy.sh '$TARGET_ENV' \"\$HOME/tero/$TARGET_ENV\""
-      - name: Collect deployment evidence
-        if: ${{ always() && steps.ssh.outcome == 'success' }}
-        env:
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-        run: |
-          scp -r -o BatchMode=yes -o StrictHostKeyChecking=yes \
-            "$DEPLOY_USER@$DEPLOY_HOST:tero/$TARGET_ENV/releases/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}/reports" \
-            reports/deployment
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
+          AWS_REGION: us-east-1
+          AWS_DEFAULT_REGION: us-east-1
+          AWS_PAGER: ''
+          TF_IN_AUTOMATION: 'true'
+        run: python3 scripts/deploy_ecs.py cleanup "$TARGET_ENV"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: deployment-${{ inputs.environment }}
           path: reports/
           retention-days: 90
-      - name: Remove SSH credentials
-        if: always()
-        run: rm -f "$HOME/.ssh/id_ed25519" "$HOME/.ssh/known_hosts"

@@ -17,3 +17,15 @@ reports/
 .scannerwork/
 .ci-images/
 deploy/releases/
+**/.terraform/
+**/*.tfstate
+**/*.tfstate.*
+**/*.tfplan
+infra/plans/
+infra/backends/*.hcl
+infra/*.local.tfvars
+infra/environments/*.app.tfvars.json
+infra/modules/**/.terraform.lock.hcl
+crash.log
+crash.*.log
+.ecs-operation.json

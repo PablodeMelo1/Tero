@@ -1,0 +1,59 @@
+# Documentación de Tero
+
+Estas guías explican la solución construida, sus decisiones y la evidencia que
+permite defenderla. Cada tema describe el estado vigente y las operaciones
+necesarias para mantenerlo, sin depender de una crónica del trabajo.
+
+## Cómo leer la solución
+
+| Guía | Pregunta que responde |
+| --- | --- |
+| [Proyecto y aplicación](../README.md) | ¿Qué hace Tero, cómo se comunican sus servicios y cómo se ejecuta localmente? |
+| [Infraestructura AWS Academy](aws-academy.md) | ¿Cómo quedaron separados Dev, Test y Prod, y por qué se eligieron esos recursos? |
+| [Aplicación en ECS](ecs.md) | ¿Cómo corren los ocho contenedores y qué pasa con versiones, secretos, datos y reinicios? |
+| [CI/CD](ci-cd.md) | ¿Cómo se valida, publica y promueve una release y qué bloquea su avance? |
+| [Validación y evidencia](ci-cd-validation.md) | ¿Qué se comprobó realmente y qué falta demostrar? |
+
+## Estado consolidado
+
+| Objetivo | Resultado disponible |
+| --- | --- |
+| Containerización | Seis imágenes optimizadas y referencias inmutables publicadas para la release validada. |
+| Infraestructura | Tres ambientes AWS con redes, clústeres, hosts, secretos, discos y estados propios. |
+| Aplicación en AWS | Ocho contenedores sanos, cinco rutas HTTP, compra y conservación de una orden tras apagar/encender en cada ambiente. |
+| Operación económica | Último estado confirmado: las tres EC2 detenidas; los discos conservados siguen consumiendo crédito. |
+| CD hacia ECS | Implementación local con pruebas simuladas; promoción real desde Actions pendiente. |
+
+La misma release fue comprobada manualmente en los tres ambientes. Promover
+código y separar sus datos son responsabilidades distintas: el pipeline mueve
+imágenes y cada ambiente conserva sus secretos y almacenamiento.
+
+La configuración de los tres GitHub Environments fue informada como completada.
+Quedan revisar/publicar la PR y comprobar sus checks y la primera promoción ECS.
+Las guías también identifican los objetivos pendientes de observabilidad,
+serverless, TLS, backups y recuperación, sin presentarlos como implementados.
+
+## Criterio de mantenimiento
+
+La documentación se consolida al completar objetivos o cambiar de forma relevante
+una solución. Se mantiene la guía temática con arquitectura, funcionamiento,
+decisiones, validación y límites. Los procedimientos se incluyen cuando ayudan
+a operar o recuperar el sistema. Los logs extensos pertenecen a reportes y
+artefactos, y las conclusiones relevantes se resumen en la guía de evidencia.
+
+La regla está definida en [AGENTS.md](../AGENTS.md) y la skill
+[documentar-implementaciones](../.agents/skills/documentar-implementaciones/SKILL.md).
+Una actualización documental no equivale a ejecutar de nuevo los servicios,
+los escáneres ni el pipeline; el alcance de cada evidencia debe mantenerse claro.
+
+## Fuentes y herramientas
+
+La descripción se basa en el código y configuración del repositorio, la letra
+del obligatorio y las salidas y reportes disponibles. Las referencias oficiales
+se enlazan en las guías donde sustentan una decisión o comportamiento.
+
+Se utilizó Codex como apoyo para preparar código, infraestructura, pruebas,
+análisis y documentación. Los resultados reales de AWS provienen de operaciones
+y salidas compartidas desde el laboratorio; los resultados simulados se indican
+como tales. La entrega y la defensa requieren que el equipo comprenda y verifique
+la solución; esta nota no afirma una revisión humana que no esté registrada.

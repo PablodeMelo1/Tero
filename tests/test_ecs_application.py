@@ -1,0 +1,275 @@
+"""Verify deployment boundaries before any task can be registered in AWS."""
+import base64
+import copy
+import importlib.util
+import json
+from pathlib import Path
+import re
+import stat
+import subprocess
+import sys
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'scripts'))
+
+
+def load(name):
+    spec = importlib.util.spec_from_file_location(name, ROOT / 'scripts' / f'{name}.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class ReleaseTests(unittest.TestCase):
+    def setUp(self):
+        self.commit = 'a' * 40
+        self.manifest = {'commit': self.commit, 'images': {
+            name: f'docker.io/example/tero-{name}@sha256:' + 'b' * 64
+            for name in ('admin', 'catalog', 'cart', 'checkout', 'orders', 'ui')}}
+
+    def test_release_keeps_exact_digests_and_environment(self):
+        result = load('prepare-ecs').prepare(self.manifest, self.commit, 'test')
+        self.assertEqual(result['application_environment'], 'test')
+        self.assertEqual(result['application_images'], self.manifest['images'])
+        self.assertTrue(result['enable_application'])
+
+    def test_mutable_or_wrong_release_is_rejected(self):
+        invalid = copy.deepcopy(self.manifest)
+        invalid['images']['ui'] = 'docker.io/example/tero-ui:latest'
+        for manifest, commit, env in [(invalid, self.commit, 'dev'),
+                                      (self.manifest, 'c' * 40, 'dev'),
+                                      (self.manifest, self.commit, '../prod')]:
+            with self.subTest(env=env), self.assertRaises(ValueError):
+                load('prepare-ecs').prepare(manifest, commit, env)
+
+
+class TaskBoundariesTests(unittest.TestCase):
+    def setUp(self):
+        template = (ROOT / 'infra/modules/ecs-app/containers.json.tftpl').read_text()
+        sql = base64.b64encode((ROOT / 'init-db.sql').read_bytes()).decode()
+        variables = {'init_sql_base64': sql, 'region': 'us-east-1',
+                     'log_group': '/tero/dev/application'}
+        for name in ('admin', 'catalog', 'cart', 'checkout', 'orders', 'ui'):
+            variables[f'image_{name}'] = f'docker.io/example/tero-{name}@sha256:' + 'b' * 64
+        for name in ('db_password', 'admin_password', 'admin_jwt_secret'):
+            variables[name] = 'arn:aws:ssm:us-east-1:975050188085:parameter/tero/dev/' + name.replace('_', '-')
+        rendered = re.sub(r'\$\{([^}]+)\}', lambda match: variables[match[1]], template)
+        self.containers = {c['name']: c for c in json.loads(rendered)}
+
+    def test_only_ui_and_admin_publish_host_ports(self):
+        ports = {name: c['portMappings'] for name, c in self.containers.items() if c.get('portMappings')}
+        self.assertEqual(set(ports), {'ui', 'admin'})
+        self.assertEqual(ports['ui'][0]['hostPort'], 8080)
+        self.assertEqual(ports['admin'][0]['hostPort'], 8081)
+        self.assertTrue(all(not c['privileged'] for c in self.containers.values()))
+
+    def test_passwords_are_only_parameter_references(self):
+        for container in self.containers.values():
+            for variable in container['environment']:
+                self.assertNotRegex(variable['name'], r'PASSWORD|SECRET')
+            for secret in container['secrets']:
+                self.assertTrue(secret['valueFrom'].startswith('arn:aws:ssm:us-east-1:975050188085:parameter/tero/dev/'))
+        self.assertEqual(len(self.containers['admin']['secrets']), 3)
+        self.assertEqual(len(self.containers['db']['secrets']), 1)
+
+    def test_observed_ecs_empty_defaults_do_not_change_definition_semantics(self):
+        # Reproduce the defaults seen in the interrupted Test deployment. The
+        # provider reduces these top-level arrays, but not capabilities.add.
+        observed = copy.deepcopy(list(self.containers.values()))
+        for container in observed:
+            for field in ('portMappings', 'mountPoints', 'volumesFrom', 'systemControls'):
+                container.setdefault(field, [])
+            capabilities = container.get('linuxParameters', {}).get('capabilities')
+            if capabilities is not None:
+                capabilities.setdefault('add', [])
+
+        def comparable(containers):
+            result = copy.deepcopy(containers)
+            for container in result:
+                for field in ('portMappings', 'mountPoints', 'volumesFrom', 'systemControls'):
+                    if container.get(field) == []:
+                        del container[field]
+            return sorted(result, key=lambda container: container['name'])
+
+        desired = comparable(list(self.containers.values()))
+        self.assertEqual(desired, comparable(observed))
+        # Normalizing default arrays must still expose real release/security changes.
+        for field in ('image', 'secrets'):
+            changed = copy.deepcopy(observed)
+            admin = next(container for container in changed if container['name'] == 'admin')
+            if field == 'image':
+                admin['image'] = 'docker.io/example/tero-admin@sha256:' + 'c' * 64
+            else:
+                admin['secrets'][0]['valueFrom'] = 'arn:aws:ssm:us-east-1:975050188085:parameter/tero/prod/admin-password'
+            self.assertNotEqual(desired, comparable(changed))
+
+    def test_dependencies_form_a_readiness_dag(self):
+        visited, visiting = set(), set()
+        def visit(name):
+            self.assertNotIn(name, visiting, 'Readiness dependency cycle')
+            if name in visited:
+                return
+            visiting.add(name)
+            container = self.containers[name]
+            for dependency in container.get('dependsOn', []):
+                target = dependency['containerName']
+                self.assertEqual(dependency['condition'], 'HEALTHY')
+                self.assertIn(target, container['links'])
+                self.assertIn('healthCheck', self.containers[target])
+                visit(target)
+            visiting.remove(name)
+            visited.add(name)
+        for name in self.containers:
+            visit(name)
+        for container in self.containers.values():
+            self.assertLessEqual(container['healthCheck']['retries'], 10)
+            self.assertLessEqual(container['startTimeout'], 120)
+            self.assertTrue(container['essential'])
+
+    def test_stateful_containers_have_distinct_mounts_and_sql_is_not_truncated(self):
+        self.assertEqual(self.containers['db']['mountPoints'][0]['sourceVolume'], 'postgres')
+        self.assertEqual(self.containers['redis']['mountPoints'][0]['sourceVolume'], 'redis')
+        command = self.containers['db']['command'][0]
+        encoded = re.search(r"printf '%s' '([^']+)'", command)[1]
+        self.assertEqual(base64.b64decode(encoded), (ROOT / 'init-db.sql').read_bytes())
+        subprocess.run(['sh', '-n'], input=command, text=True, check=True)
+        self.assertIn('exec /usr/local/bin/docker-entrypoint.sh postgres', command)
+
+    def test_limits_leave_room_for_os_and_logs_have_bounded_buffers(self):
+        self.assertLess(sum(c['memory'] for c in self.containers.values()), 3072)
+        self.assertLessEqual(sum(c['cpu'] for c in self.containers.values()), 2048)
+        for name, container in self.containers.items():
+            self.assertLessEqual(container['memoryReservation'], container['memory'])
+            self.assertEqual(container['logConfiguration']['options']['max-buffer-size'], '1m')
+            if name not in ('db', 'redis'):
+                self.assertTrue(container['readonlyRootFilesystem'])
+
+
+class SecretCreationTests(unittest.TestCase):
+    def setUp(self):
+        self.module = load('ecs-secrets')
+        self.calls = []
+        self.account = '975050188085'
+        self.existing = {}
+        self.denied = None
+
+    def invoke(self, args, region, payload=None):
+        self.calls.append((args, region, payload))
+        if args[0] == 'sts':
+            return subprocess.CompletedProcess(args, 0, json.dumps({'Account': self.account}), '')
+        if args[1] == 'get-parameter':
+            name = args[-1]
+            if name == self.denied:
+                return subprocess.CompletedProcess(args, 1, '', '(AccessDeniedException)')
+            if name in self.existing:
+                return subprocess.CompletedProcess(args, 0, json.dumps({'Parameter': {'Type': self.existing[name]}}), '')
+            return subprocess.CompletedProcess(args, 1, '', '(ParameterNotFound)')
+        return subprocess.CompletedProcess(args, 0, '{}', '')
+
+    def test_wrong_account_prevents_all_ssm_calls(self):
+        self.account = '111111111111'
+        with self.assertRaises(ValueError):
+            self.module.ensure('dev', '975050188085', 'us-east-1', self.invoke)
+        self.assertEqual(len(self.calls), 1)
+
+    def test_existing_secrets_are_not_rotated(self):
+        self.existing = {f'/tero/dev/{suffix}': 'SecureString' for suffix in
+                         ('db-password', 'admin-password', 'admin-jwt-secret')}
+        self.module.ensure('dev', self.account, 'us-east-1', self.invoke)
+        self.assertFalse(any(c[2] for c in self.calls))
+
+    def test_new_secrets_keep_values_out_of_argv_and_use_standard_tier(self):
+        self.module.ensure('dev', self.account, 'us-east-1', self.invoke)
+        writes = [c for c in self.calls if c[2]]
+        self.assertEqual(len(writes), 3)
+        for args, region, payload in writes:
+            self.assertNotIn(payload['Value'], args)
+            self.assertNotIn('Overwrite', payload)
+            self.assertEqual(args[-2:], ['--cli-input-json', ''])
+            self.assertEqual(payload['Tier'], 'Standard')
+            self.assertEqual(payload['Type'], 'SecureString')
+            self.assertGreaterEqual(len(payload['Value']), 48)
+
+    def test_access_denied_or_wrong_type_prevents_partial_creation(self):
+        self.denied = '/tero/dev/admin-password'
+        with self.assertRaises(ValueError):
+            self.module.ensure('dev', self.account, 'us-east-1', self.invoke)
+        self.assertFalse(any(c[2] for c in self.calls))
+        self.calls.clear()
+        self.denied = None
+        self.existing = {'/tero/dev/admin-password': 'String'}
+        with self.assertRaises(ValueError):
+            self.module.ensure('dev', self.account, 'us-east-1', self.invoke)
+        self.assertFalse(any(c[2] for c in self.calls))
+
+    def test_cli_reads_valid_private_file_and_cleanup_also_runs_after_failure(self):
+        payload = {'Value': 'test-secret-not-a-real-credential', 'Name': '/tero/dev/db-password'}
+        for status in (0, 1):
+            with self.subTest(status=status):
+                seen = []
+                def cli(command, **kwargs):
+                    argument = command[command.index('--cli-input-json') + 1]
+                    self.assertTrue(argument.startswith('file:///'))
+                    path = Path(argument.removeprefix('file://'))
+                    seen.append(path)
+                    self.assertEqual(json.loads(path.read_text()), payload)
+                    self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
+                    self.assertNotIn(payload['Value'], repr(command))
+                    self.assertEqual(kwargs['stdin'], subprocess.DEVNULL)
+                    self.assertNotIn('input', kwargs)
+                    return subprocess.CompletedProcess(command, status, '{}', '')
+                with patch.object(self.module.subprocess, 'run', side_effect=cli):
+                    result = self.module.aws(['ssm', 'put-parameter', '--cli-input-json', ''],
+                                             'us-east-1', payload)
+                self.assertEqual(result.returncode, status)
+                self.assertEqual(len(seen), 1)
+                self.assertFalse(seen[0].exists())
+
+    def test_private_file_is_removed_if_cli_cannot_start(self):
+        seen = []
+        def failure(command, **kwargs):
+            path = Path(command[command.index('--cli-input-json') + 1].removeprefix('file://'))
+            seen.append(path)
+            self.assertTrue(path.exists())
+            raise FileNotFoundError('aws not installed')
+        with patch.object(self.module.subprocess, 'run', side_effect=failure):
+            with self.assertRaises(FileNotFoundError):
+                self.module.aws(['ssm', 'put-parameter', '--cli-input-json', ''],
+                                'us-east-1', {'Value': 'test-secret'})
+        self.assertFalse(seen[0].exists())
+
+    def test_write_error_preserves_reason_and_redacts_secret_without_retry(self):
+        original = self.invoke
+        def failure(args, region, payload=None):
+            result = original(args, region, payload)
+            if payload:
+                return subprocess.CompletedProcess(args, 1, '',
+                    '(AccessDeniedException) ssm:PutParameter rejected ' + payload['Value'])
+            return result
+        with self.assertRaises(ValueError) as caught:
+            self.module.ensure('dev', self.account, 'us-east-1', failure)
+        self.assertIn('AccessDeniedException', str(caught.exception))
+        self.assertIn('ssm:PutParameter', str(caught.exception))
+        self.assertIn('[REDACTADO]', str(caught.exception))
+        writes = [c for c in self.calls if c[2]]
+        self.assertEqual(len(writes), 1)
+        self.assertNotIn(writes[0][2]['Value'], str(caught.exception))
+
+    def test_read_error_keeps_original_reason_and_prevents_writes(self):
+        self.denied = '/tero/dev/admin-password'
+        with self.assertRaisesRegex(ValueError, 'AccessDeniedException'):
+            self.module.ensure('dev', self.account, 'us-east-1', self.invoke)
+        self.assertFalse(any(c[2] for c in self.calls))
+
+    def test_error_detail_has_safe_fallback_and_length_limit(self):
+        result = subprocess.CompletedProcess([], 1, '', '')
+        self.assertIn('no devolvio detalle', self.module.error_detail(result))
+        result.stderr = '\x1b' + 'x' * 2100
+        self.assertEqual(len(self.module.error_detail(result)), 2000)
+        self.assertNotIn('\x1b', self.module.error_detail(result))
+
+
+if __name__ == '__main__':
+    unittest.main()
