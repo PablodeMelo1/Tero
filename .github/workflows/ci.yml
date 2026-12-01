@@ -155,6 +155,19 @@ jobs:
           path: reports/
           retention-days: 30
 
+  terraform:
+    name: Terraform validation and mocked infrastructure tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
+        with:
+          terraform_version: '1.14.3'
+          terraform_wrapper: false
+      - name: Validate formatting, provider schema and cost/security invariants
+        run: bash scripts/validate-infra.sh
+
   infrastructure-security:
     name: Checkov Dockerfiles and infrastructure
     runs-on: ubuntu-24.04
@@ -244,7 +257,7 @@ jobs:
   checks:
     name: Source checks gate
     if: always()
-    needs: [typescript, go, python, security, infrastructure-security, quality]
+    needs: [typescript, go, python, security, terraform, infrastructure-security, quality]
     runs-on: ubuntu-24.04
     steps:
       - name: Require every check to succeed

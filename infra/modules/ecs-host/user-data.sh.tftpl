@@ -1,0 +1,41 @@
+#!/bin/bash
+set -Eeuo pipefail
+
+# El volumen se adjunta después de que EC2 alcanza running. No iniciar ECS
+# contra un directorio vacío de la raíz si todavía falta el disco persistente.
+volume_serial='${volume_id}'
+data_device=''
+for attempt in $(seq 1 120); do
+  data_device=$(lsblk -dn -o PATH,SERIAL | awk -v serial="$volume_serial" '$2 == serial {print $1}')
+  if [[ -b "$data_device" ]]; then break; fi
+  sleep 2
+done
+[[ -b "$data_device" ]] || { echo 'El disco persistente no fue adjuntado.' >&2; exit 1; }
+
+filesystem=$(blkid -o value -s TYPE "$data_device" || true)
+if [[ -z "$filesystem" ]]; then
+  mkfs.xfs "$data_device"
+elif [[ "$filesystem" != xfs ]]; then
+  echo 'El disco contiene otro filesystem; se conserva sin formatearlo.' >&2
+  exit 1
+fi
+
+mkdir -p /srv/tero
+volume_uuid=$(blkid -o value -s UUID "$data_device")
+printf 'UUID=%s /srv/tero xfs defaults 0 2\n' "$volume_uuid" >> /etc/fstab
+mount /srv/tero
+
+mkdir -p /etc/ecs /etc/systemd/system/ecs.service.d
+cat > /etc/ecs/ecs.config <<'CONFIG'
+ECS_CLUSTER=${cluster}
+ECS_INSTANCE_ATTRIBUTES={"environment":"${environment}"}
+ECS_AWSVPC_BLOCK_IMDS=true
+ECS_ENABLE_TASK_IAM_ROLE=true
+CONFIG
+cat > /etc/systemd/system/ecs.service.d/10-data.conf <<'CONFIG'
+[Unit]
+RequiresMountsFor=/srv/tero
+CONFIG
+systemctl daemon-reload
+# cloud-init y ecs tienen dependencias entre sí; evitar esperar sincrónicamente.
+systemctl enable --now --no-block ecs

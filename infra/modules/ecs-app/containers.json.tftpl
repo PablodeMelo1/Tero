@@ -1,0 +1,667 @@
+[
+  {
+    "name": "db",
+    "image": "postgres:16-alpine@sha256:0cefaabd882e42bcb2a2f3dc56d3ce4770560ba62fd7f197f1a2e008fd5731ab",
+    "essential": true,
+    "cpu": 128,
+    "memoryReservation": 256,
+    "memory": 512,
+    "privileged": false,
+    "readonlyRootFilesystem": false,
+    "startTimeout": 120,
+    "stopTimeout": 120,
+    "logConfiguration": {
+      "logDriver": "awslogs",
+      "options": {
+        "awslogs-group": "${log_group}",
+        "awslogs-region": "${region}",
+        "awslogs-stream-prefix": "tero",
+        "mode": "non-blocking",
+        "max-buffer-size": "1m"
+      }
+    },
+    "healthCheck": {
+      "command": [
+        "CMD-SHELL",
+        "pg_isready -h 127.0.0.1 -U retail_user -d orders"
+      ],
+      "interval": 10,
+      "timeout": 5,
+      "retries": 10,
+      "startPeriod": 30
+    },
+    "environment": [
+      {
+        "name": "POSTGRES_USER",
+        "value": "retail_user"
+      },
+      {
+        "name": "POSTGRES_DB",
+        "value": "orders"
+      }
+    ],
+    "secrets": [
+      {
+        "name": "POSTGRES_PASSWORD",
+        "valueFrom": "${db_password}"
+      }
+    ],
+    "mountPoints": [
+      {
+        "sourceVolume": "postgres",
+        "containerPath": "/var/lib/postgresql/data",
+        "readOnly": false
+      }
+    ],
+    "entryPoint": [
+      "/bin/sh",
+      "-ec"
+    ],
+    "command": [
+      "printf '%s' '${init_sql_base64}' | base64 -d > /docker-entrypoint-initdb.d/tero.sql; exec /usr/local/bin/docker-entrypoint.sh postgres"
+    ]
+  },
+  {
+    "name": "redis",
+    "image": "redis:7-alpine@sha256:6ba19c50b56777f5c11c58eff8ddb69d0d5f27ba131cffb63f180ccfd43c66af",
+    "essential": true,
+    "cpu": 128,
+    "memoryReservation": 128,
+    "memory": 192,
+    "privileged": false,
+    "readonlyRootFilesystem": false,
+    "startTimeout": 120,
+    "stopTimeout": 30,
+    "logConfiguration": {
+      "logDriver": "awslogs",
+      "options": {
+        "awslogs-group": "${log_group}",
+        "awslogs-region": "${region}",
+        "awslogs-stream-prefix": "tero",
+        "mode": "non-blocking",
+        "max-buffer-size": "1m"
+      }
+    },
+    "healthCheck": {
+      "command": [
+        "CMD",
+        "redis-cli",
+        "ping"
+      ],
+      "interval": 10,
+      "timeout": 5,
+      "retries": 10,
+      "startPeriod": 30
+    },
+    "environment": [],
+    "secrets": [],
+    "mountPoints": [
+      {
+        "sourceVolume": "redis",
+        "containerPath": "/data",
+        "readOnly": false
+      }
+    ],
+    "command": [
+      "redis-server",
+      "--appendonly",
+      "yes"
+    ]
+  },
+  {
+    "name": "catalog",
+    "image": "${image_catalog}",
+    "essential": true,
+    "cpu": 128,
+    "memoryReservation": 128,
+    "memory": 256,
+    "privileged": false,
+    "readonlyRootFilesystem": true,
+    "startTimeout": 120,
+    "stopTimeout": 30,
+    "logConfiguration": {
+      "logDriver": "awslogs",
+      "options": {
+        "awslogs-group": "${log_group}",
+        "awslogs-region": "${region}",
+        "awslogs-stream-prefix": "tero",
+        "mode": "non-blocking",
+        "max-buffer-size": "1m"
+      }
+    },
+    "healthCheck": {
+      "command": [
+        "CMD",
+        "/app/catalog",
+        "--healthcheck"
+      ],
+      "interval": 10,
+      "timeout": 5,
+      "retries": 10,
+      "startPeriod": 30
+    },
+    "environment": [
+      {
+        "name": "GIN_MODE",
+        "value": "release"
+      },
+      {
+        "name": "RETAIL_CATALOG_PERSISTENCE_PROVIDER",
+        "value": "postgres"
+      },
+      {
+        "name": "RETAIL_CATALOG_PERSISTENCE_ENDPOINT",
+        "value": "db:5432"
+      },
+      {
+        "name": "RETAIL_CATALOG_PERSISTENCE_DB_NAME",
+        "value": "catalogdb"
+      },
+      {
+        "name": "RETAIL_CATALOG_PERSISTENCE_USER",
+        "value": "retail_user"
+      }
+    ],
+    "secrets": [
+      {
+        "name": "RETAIL_CATALOG_PERSISTENCE_PASSWORD",
+        "valueFrom": "${db_password}"
+      }
+    ],
+    "dependsOn": [
+      {
+        "containerName": "db",
+        "condition": "HEALTHY"
+      }
+    ],
+    "links": [
+      "db"
+    ],
+    "linuxParameters": {
+      "capabilities": {
+        "drop": [
+          "ALL"
+        ],
+        "add": []
+      },
+      "initProcessEnabled": true,
+      "tmpfs": [
+        {
+          "containerPath": "/tmp",
+          "size": 32,
+          "mountOptions": [
+            "rw",
+            "noexec",
+            "nosuid"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "carts",
+    "image": "${image_cart}",
+    "essential": true,
+    "cpu": 128,
+    "memoryReservation": 192,
+    "memory": 384,
+    "privileged": false,
+    "readonlyRootFilesystem": true,
+    "startTimeout": 120,
+    "stopTimeout": 30,
+    "logConfiguration": {
+      "logDriver": "awslogs",
+      "options": {
+        "awslogs-group": "${log_group}",
+        "awslogs-region": "${region}",
+        "awslogs-stream-prefix": "tero",
+        "mode": "non-blocking",
+        "max-buffer-size": "1m"
+      }
+    },
+    "healthCheck": {
+      "command": [
+        "CMD",
+        "python",
+        "-c",
+        "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=4)"
+      ],
+      "interval": 10,
+      "timeout": 5,
+      "retries": 10,
+      "startPeriod": 30
+    },
+    "environment": [
+      {
+        "name": "CART_PERSISTENCE_PROVIDER",
+        "value": "postgres"
+      },
+      {
+        "name": "CART_POSTGRES_HOST",
+        "value": "db"
+      },
+      {
+        "name": "CART_POSTGRES_PORT",
+        "value": "5432"
+      },
+      {
+        "name": "CART_POSTGRES_DB",
+        "value": "cartdb"
+      },
+      {
+        "name": "CART_POSTGRES_USER",
+        "value": "retail_user"
+      }
+    ],
+    "secrets": [
+      {
+        "name": "CART_POSTGRES_PASSWORD",
+        "valueFrom": "${db_password}"
+      }
+    ],
+    "dependsOn": [
+      {
+        "containerName": "db",
+        "condition": "HEALTHY"
+      }
+    ],
+    "links": [
+      "db"
+    ],
+    "linuxParameters": {
+      "capabilities": {
+        "drop": [
+          "ALL"
+        ],
+        "add": []
+      },
+      "initProcessEnabled": true,
+      "tmpfs": [
+        {
+          "containerPath": "/tmp",
+          "size": 32,
+          "mountOptions": [
+            "rw",
+            "noexec",
+            "nosuid"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "orders",
+    "image": "${image_orders}",
+    "essential": true,
+    "cpu": 128,
+    "memoryReservation": 128,
+    "memory": 256,
+    "privileged": false,
+    "readonlyRootFilesystem": true,
+    "startTimeout": 120,
+    "stopTimeout": 30,
+    "logConfiguration": {
+      "logDriver": "awslogs",
+      "options": {
+        "awslogs-group": "${log_group}",
+        "awslogs-region": "${region}",
+        "awslogs-stream-prefix": "tero",
+        "mode": "non-blocking",
+        "max-buffer-size": "1m"
+      }
+    },
+    "healthCheck": {
+      "command": [
+        "CMD",
+        "/app/orders",
+        "--healthcheck"
+      ],
+      "interval": 10,
+      "timeout": 5,
+      "retries": 10,
+      "startPeriod": 30
+    },
+    "environment": [
+      {
+        "name": "GIN_MODE",
+        "value": "release"
+      },
+      {
+        "name": "RETAIL_ORDERS_PERSISTENCE_ENDPOINT",
+        "value": "db:5432"
+      },
+      {
+        "name": "RETAIL_ORDERS_PERSISTENCE_NAME",
+        "value": "orders"
+      },
+      {
+        "name": "RETAIL_ORDERS_PERSISTENCE_USERNAME",
+        "value": "retail_user"
+      }
+    ],
+    "secrets": [
+      {
+        "name": "RETAIL_ORDERS_PERSISTENCE_PASSWORD",
+        "valueFrom": "${db_password}"
+      }
+    ],
+    "dependsOn": [
+      {
+        "containerName": "db",
+        "condition": "HEALTHY"
+      }
+    ],
+    "links": [
+      "db"
+    ],
+    "linuxParameters": {
+      "capabilities": {
+        "drop": [
+          "ALL"
+        ],
+        "add": []
+      },
+      "initProcessEnabled": true,
+      "tmpfs": [
+        {
+          "containerPath": "/tmp",
+          "size": 32,
+          "mountOptions": [
+            "rw",
+            "noexec",
+            "nosuid"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "checkout",
+    "image": "${image_checkout}",
+    "essential": true,
+    "cpu": 128,
+    "memoryReservation": 192,
+    "memory": 384,
+    "privileged": false,
+    "readonlyRootFilesystem": true,
+    "startTimeout": 120,
+    "stopTimeout": 30,
+    "logConfiguration": {
+      "logDriver": "awslogs",
+      "options": {
+        "awslogs-group": "${log_group}",
+        "awslogs-region": "${region}",
+        "awslogs-stream-prefix": "tero",
+        "mode": "non-blocking",
+        "max-buffer-size": "1m"
+      }
+    },
+    "healthCheck": {
+      "command": [
+        "CMD",
+        "node",
+        "-e",
+        "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      ],
+      "interval": 10,
+      "timeout": 5,
+      "retries": 10,
+      "startPeriod": 30
+    },
+    "environment": [
+      {
+        "name": "RETAIL_CHECKOUT_PERSISTENCE_PROVIDER",
+        "value": "redis"
+      },
+      {
+        "name": "RETAIL_CHECKOUT_PERSISTENCE_REDIS_URL",
+        "value": "redis://redis:6379"
+      },
+      {
+        "name": "RETAIL_CHECKOUT_ENDPOINTS_ORDERS",
+        "value": "http://orders:8080"
+      }
+    ],
+    "secrets": [],
+    "dependsOn": [
+      {
+        "containerName": "redis",
+        "condition": "HEALTHY"
+      },
+      {
+        "containerName": "orders",
+        "condition": "HEALTHY"
+      }
+    ],
+    "links": [
+      "redis",
+      "orders"
+    ],
+    "linuxParameters": {
+      "capabilities": {
+        "drop": [
+          "ALL"
+        ],
+        "add": []
+      },
+      "initProcessEnabled": true,
+      "tmpfs": [
+        {
+          "containerPath": "/tmp",
+          "size": 32,
+          "mountOptions": [
+            "rw",
+            "noexec",
+            "nosuid"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "ui",
+    "image": "${image_ui}",
+    "essential": true,
+    "cpu": 128,
+    "memoryReservation": 128,
+    "memory": 256,
+    "privileged": false,
+    "readonlyRootFilesystem": true,
+    "startTimeout": 120,
+    "stopTimeout": 30,
+    "logConfiguration": {
+      "logDriver": "awslogs",
+      "options": {
+        "awslogs-group": "${log_group}",
+        "awslogs-region": "${region}",
+        "awslogs-stream-prefix": "tero",
+        "mode": "non-blocking",
+        "max-buffer-size": "1m"
+      }
+    },
+    "healthCheck": {
+      "command": [
+        "CMD",
+        "node",
+        "-e",
+        "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      ],
+      "interval": 10,
+      "timeout": 5,
+      "retries": 10,
+      "startPeriod": 30
+    },
+    "environment": [
+      {
+        "name": "RETAIL_UI_ENDPOINTS_CATALOG",
+        "value": "http://catalog:8080"
+      },
+      {
+        "name": "RETAIL_UI_ENDPOINTS_CARTS",
+        "value": "http://carts:8080"
+      },
+      {
+        "name": "RETAIL_UI_ENDPOINTS_CHECKOUT",
+        "value": "http://checkout:8080"
+      },
+      {
+        "name": "RETAIL_UI_ENDPOINTS_ORDERS",
+        "value": "http://orders:8080"
+      }
+    ],
+    "secrets": [],
+    "dependsOn": [
+      {
+        "containerName": "catalog",
+        "condition": "HEALTHY"
+      },
+      {
+        "containerName": "carts",
+        "condition": "HEALTHY"
+      },
+      {
+        "containerName": "checkout",
+        "condition": "HEALTHY"
+      },
+      {
+        "containerName": "orders",
+        "condition": "HEALTHY"
+      }
+    ],
+    "links": [
+      "catalog",
+      "carts",
+      "checkout",
+      "orders"
+    ],
+    "linuxParameters": {
+      "capabilities": {
+        "drop": [
+          "ALL"
+        ],
+        "add": []
+      },
+      "initProcessEnabled": true,
+      "tmpfs": [
+        {
+          "containerPath": "/tmp",
+          "size": 32,
+          "mountOptions": [
+            "rw",
+            "noexec",
+            "nosuid"
+          ]
+        }
+      ]
+    },
+    "portMappings": [
+      {
+        "containerPort": 8080,
+        "hostPort": 8080,
+        "protocol": "tcp"
+      }
+    ]
+  },
+  {
+    "name": "admin",
+    "image": "${image_admin}",
+    "essential": true,
+    "cpu": 128,
+    "memoryReservation": 128,
+    "memory": 256,
+    "privileged": false,
+    "readonlyRootFilesystem": true,
+    "startTimeout": 120,
+    "stopTimeout": 30,
+    "logConfiguration": {
+      "logDriver": "awslogs",
+      "options": {
+        "awslogs-group": "${log_group}",
+        "awslogs-region": "${region}",
+        "awslogs-stream-prefix": "tero",
+        "mode": "non-blocking",
+        "max-buffer-size": "1m"
+      }
+    },
+    "healthCheck": {
+      "command": [
+        "CMD",
+        "node",
+        "-e",
+        "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      ],
+      "interval": 10,
+      "timeout": 5,
+      "retries": 10,
+      "startPeriod": 30
+    },
+    "environment": [
+      {
+        "name": "DB_HOST",
+        "value": "db"
+      },
+      {
+        "name": "DB_PORT",
+        "value": "5432"
+      },
+      {
+        "name": "DB_USER",
+        "value": "retail_user"
+      },
+      {
+        "name": "ADMIN_USERNAME",
+        "value": "tero-admin"
+      }
+    ],
+    "secrets": [
+      {
+        "name": "DB_PASSWORD",
+        "valueFrom": "${db_password}"
+      },
+      {
+        "name": "ADMIN_PASSWORD",
+        "valueFrom": "${admin_password}"
+      },
+      {
+        "name": "ADMIN_JWT_SECRET",
+        "valueFrom": "${admin_jwt_secret}"
+      }
+    ],
+    "dependsOn": [
+      {
+        "containerName": "db",
+        "condition": "HEALTHY"
+      }
+    ],
+    "links": [
+      "db"
+    ],
+    "linuxParameters": {
+      "capabilities": {
+        "drop": [
+          "ALL"
+        ],
+        "add": []
+      },
+      "initProcessEnabled": true,
+      "tmpfs": [
+        {
+          "containerPath": "/tmp",
+          "size": 32,
+          "mountOptions": [
+            "rw",
+            "noexec",
+            "nosuid"
+          ]
+        }
+      ]
+    },
+    "portMappings": [
+      {
+        "containerPort": 8080,
+        "hostPort": 8081,
+        "protocol": "tcp"
+      }
+    ]
+  }
+]

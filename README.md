@@ -1,182 +1,140 @@
-# Tero - Aplicación de ejemplo
+# Tero
 
-Tero es una tienda en línea basada en microservicios. Permite explorar un catálogo de productos por categoría, gestionar un carrito de compras, realizar el checkout y consultar órdenes. Incluye un panel de administración para gestionar productos y ver órdenes.
+Tero es una tienda en línea con catálogo, carrito, checkout, órdenes y panel de
+administración. Está organizada en seis microservicios con PostgreSQL y Redis.
+El proyecto incorpora construcción de imágenes, controles de calidad y seguridad,
+infraestructura Terraform y despliegue sobre ECS en AWS Academy.
 
-> Los nombres técnicos (servicios `catalog`, `carts`, `orders`, `checkout`, variables `RETAIL_*`, usuario de base de datos `retail_user`) se mantienen tal como los dejó el equipo de desarrollo original.
+La [documentación técnica](docs/README.md) reúne la arquitectura, las decisiones
+y los resultados que respaldan la solución para su operación y defensa.
 
-## Requisitos previos
+## Arquitectura de la aplicación
 
-- [Docker](https://docs.docker.com/get-docker/) 24+
-- [Docker Compose](https://docs.docker.com/compose/install/) v2.20+
+La UI recibe las solicitudes de la tienda y las deriva a Catalog, Carts,
+Checkout y Orders. Checkout conserva su estado en Redis y solicita a Orders la
+creación de la orden al confirmar la compra. Catalog, Carts y Orders utilizan
+bases PostgreSQL separadas dentro del mismo servidor. Admin accede directamente
+a PostgreSQL para sus funciones de gestión.
 
-## Inicio rápido
+| Servicio | Implementación | Persistencia y responsabilidad |
+| --- | --- | --- |
+| `ui` | TypeScript / Express, Node 22. | Tienda y proxy hacia los backends. |
+| `catalog` | Go / Gin y GORM. | Productos en `catalogdb`. |
+| `cart` / contenedor `carts` | Python 3.12 / FastAPI. | Carritos en `cartdb`. |
+| `checkout` | TypeScript / NestJS, Node 22. | Cálculos y proceso de compra; estado en Redis. |
+| `orders` | Go / Gin y GORM. | Órdenes en la base `orders`. |
+| `admin` | TypeScript / Express, Node 22. | Administración mediante PostgreSQL y autenticación JWT. |
+
+PostgreSQL 16 y Redis 7 completan los ocho contenedores. La [guía ECS](docs/ecs.md)
+explica su comunicación, dependencias y unidad de despliegue en la nube.
+
+## Imágenes y ejecución
+
+Los Dockerfiles usan etapas de build separadas, usuarios no root y healthchecks
+para los seis microservicios. UI/Admin/Checkout ejecutan Node sobre Alpine con
+los gestores de paquetes fuera de la etapa final. Catalog/Orders se compilan con
+Go 1.26.11 y ejecutan binarios estáticos en distroless. Cart utiliza Python 3.12
+sobre Alpine y dependencias bloqueadas con hashes.
+
+Cada servicio tiene `.dockerignore` para acotar su contexto de construcción y
+excluir dependencias locales, resultados de build y otros archivos innecesarios.
+
+El pipeline publica seis imágenes en Docker Hub y las identifica por digest.
+El manifest vincula esos digests con un commit para promover el mismo contenido
+entre ambientes. PostgreSQL y Redis usan imágenes externas también fijadas por
+digest en la configuración de despliegue.
+
+## Ambientes AWS
+
+| Ambiente | Función |
+| --- | --- |
+| Dev | Comprobar los cambios recién integrados. |
+| Test | Validar integración, compra y seguridad antes de promover. |
+| Prod | Ejecutar la versión aprobada del obligatorio. |
+
+Cada ambiente tiene red, clúster ECS, EC2, secretos, discos y estado Terraform
+propios. El servicio mantiene una tarea con ocho contenedores. Se comprobó
+manualmente salud, cinco rutas HTTP, compra completa y conservación de la misma
+orden tras apagar/encender en los tres. Al cierre operativo las tres EC2 estaban
+detenidas; los discos conservados siguen facturándose.
+
+La [guía AWS](docs/aws-academy.md) explica los recursos, acceso por Session Manager
+y operación económica. La topología tiene una EC2 por ambiente y actualizaciones
+con interrupción; no se presenta como una arquitectura de alta disponibilidad.
+
+## CI/CD
+
+GitHub Actions ejecuta build, pruebas, SonarCloud, Semgrep, Gitleaks, Checkov y
+Trivy antes de publicar. Los mismos digests se promueven por **Dev → Test → Prod**,
+con aprobación humana de Prod. La configuración del CD está adaptada localmente
+a Terraform/ECS, pruebas por túneles SSM e intento de apagado al finalizar.
+Test agrega una compra E2E y ZAP sobre UI y Admin.
+
+La adaptación ECS tiene pruebas locales simuladas; su primera promoción real
+desde Actions sigue pendiente. El despliegue manual en AWS y la publicación de
+la release validada son evidencias independientes de esa automatización.
+Configuración, gates, credenciales temporales y tratamiento de fallos están en
+[CI/CD](docs/ci-cd.md), y los resultados en [validación](docs/ci-cd-validation.md).
+
+## Desarrollo local
+
+Se requiere Docker 24+ y Docker Compose v2.20+. Desde la raíz del proyecto:
 
 ```bash
 docker compose up --build
 ```
 
-| Servicio | URL                   |
-|----------|-----------------------|
-| Tienda   | http://localhost:8080 |
-| Admin    | http://localhost:8081 |
+| Acceso local | URL |
+| --- | --- |
+| Tienda | http://localhost:8080 |
+| Admin | http://localhost:8081 |
 
-Credenciales del admin por defecto: `admin` / `admin`
+`docker-compose.yml` conserva la configuración original de desarrollo, incluidos
+puertos de datos publicados y credenciales de ejemplo. La configuración cloud
+utiliza secretos de Parameter Store y no abre esos puertos. Las opciones locales
+no describen la seguridad aplicada a Dev/Test/Prod en AWS; su revisión forma parte
+del cierre de los requisitos de seguridad de la entrega.
 
-## CI/CD
+`deploy/compose.yml` es la configuración parametrizada usada por la integración
+CI y por las herramientas Compose anteriores. El workflow de despliegue actual
+opera ECS; `deploy.sh` y `rollback.sh` de Compose no controlan sus revisiones.
 
-El pipeline de GitHub Actions compila y prueba los seis servicios, aplica los gates
-de SonarCloud, Semgrep, Gitleaks, Checkov y Trivy, publica en Docker Hub y promueve
-las mismas imágenes por digest a **Dev → Test → Prod**. Test ejecuta una compra
-completa y OWASP ZAP; Prod requiere aprobación mediante GitHub Environments.
-
-La configuración de cuentas, secretos, hosts, umbrales y rollback está en
-[la guía de CI/CD](docs/ci-cd.md). Los despliegues usan `deploy/compose.yml`;
-`docker-compose.yml` mantiene el flujo de desarrollo local.
-
-## Comandos útiles
+Comandos de operación local:
 
 ```bash
-# Detener los servicios
+docker compose logs -f catalog
+docker compose up --build catalog
 docker compose down
-
-# Detener y eliminar volúmenes (resetear base de datos)
-docker compose down -v
-
-# Reconstruir un servicio específico
-docker compose up --build <servicio>
-
-# Ver logs de un servicio
-docker compose logs -f <servicio>
 ```
 
----
+`down` detiene y elimina los contenedores del proyecto local, conservando sus
+volúmenes. Agregar `-v` elimina los datos de esos volúmenes y no forma parte de
+la operación de los ambientes AWS.
 
-## Arquitectura de microservicios
+## Estructura relevante
 
-```
-          ┌──────────────────────────────────────────────────┐
-          │               Usuario / Navegador                │
-          └────────────────────────┬─────────────────────────┘
-                                   │ HTTP
-          ┌────────────────────────▼─────────────────────────┐
-          │                   UI  :8080                      │
-          │            Node.js 22 / Express                  │
-          └───────┬──────────┬──────────┬────────────┬───────┘
-                  │          │          │            │  HTTP (proxy)
-        ┌─────────▼────┐ ┌───▼─────┐ ┌──▼────────┐ ┌▼──────────┐
-        │   Catalog    │ │  Cart   │ │ Checkout  │ │  Orders   │
-        │    :8080     │ │  :8080  │ │  :8080    │ │  :8080    │
-        │  Go / Gin    │ │ Python  │ │ NestJS/TS │ │ Go / Gin  │
-        └──────┬───────┘ └────┬────┘ └─────┬─────┘ └─────┬─────┘
-               │              │            │  HTTP        │
-               │              │            └─────────────►│
-               │              │     ┌───────────────┐     │
-               │              │     │    Redis 7    │◄────┤
-               │              │     └───────────────┘     │
-               └──────────────┴───────────────────────────┘
-                                          │
-        ┌─────────────────────────────────▼──────────────────────┐
-        │                      PostgreSQL 16                     │
-        │          catalogdb     │    cartdb    │    orders      │
-        └────────────────────────────────────────────────────────┘
-
-          ┌──────────────────────────────────────────────────┐
-          │                  Admin  :8081                    │
-          │            Node.js 22 / Express                  │
-          └────────────────────────┬─────────────────────────┘
-                                   │ SQL directo
-          ┌────────────────────────▼─────────────────────────┐
-          │                  PostgreSQL 16                   │
-          └──────────────────────────────────────────────────┘
+```text
+Tero/
+├── src/                    # Los seis microservicios y sus Dockerfiles
+├── .github/workflows/      # Pipeline, controles y despliegue reutilizable
+├── .ci/                    # Políticas y configuración de herramientas
+├── infra/                  # Módulos, variables y backends de Terraform
+├── scripts/                # Validación, publicación, despliegue y operación
+├── tests/                  # Pruebas de políticas y automatización
+├── deploy/                 # Compose parametrizado para integración y flujo anterior
+├── docs/                   # Arquitectura, operación y evidencia consolidada
+├── docker-compose.yml      # Desarrollo local original
+└── init-db.sql             # Inicialización de bases y permisos
 ```
 
-### Flujo de comunicación
+## Alcance pendiente
 
-| Origen     | Destino    | Protocolo | Descripción                              |
-|------------|------------|-----------|------------------------------------------|
-| UI         | Catalog    | HTTP REST | Listar y consultar productos             |
-| UI         | Cart       | HTTP REST | Agregar, quitar y consultar carrito      |
-| UI         | Checkout   | HTTP REST | Iniciar y confirmar el proceso de pago   |
-| UI         | Orders     | HTTP REST | Consultar historial de órdenes           |
-| Checkout   | Orders     | HTTP REST | Crear orden al confirmar checkout        |
-| Checkout   | Redis      | TCP       | Persistencia de sesión de checkout       |
-| Catalog    | PostgreSQL | TCP       | Base de datos `catalogdb`                |
-| Cart       | PostgreSQL | TCP       | Base de datos `cartdb`                   |
-| Orders     | PostgreSQL | TCP       | Base de datos `orders`                   |
-| Admin      | PostgreSQL | TCP       | Acceso directo a todas las bases         |
+Quedan ejecutar la promoción ECS desde GitHub y comprobar sus permisos y gates,
+además de los objetivos de observabilidad completa, serverless, TLS/exposición
+final, backups/restauración y rollback ejercitado. Las pruebas funcionales
+actuales son por HTTP/API; el recorrido visual de navegador y el E2E cloud de
+administración no están automatizados.
 
----
-
-## Tecnologías por servicio
-
-| Servicio     | Lenguaje       | Framework        | Runtime         | Persistencia      | Puerto externo |
-|--------------|----------------|------------------|-----------------|-------------------|----------------|
-| **ui**       | TypeScript     | Express          | Node.js 22      | —                 | 8080           |
-| **catalog**  | Go 1.24        | Gin + GORM       | Alpine Linux    | PostgreSQL        | —              |
-| **cart**     | Python 3.12    | FastAPI          | Python slim     | PostgreSQL        | —              |
-| **checkout** | TypeScript     | NestJS           | Node.js 22      | Redis             | —              |
-| **orders**   | Go 1.24        | Gin + GORM       | Alpine Linux    | PostgreSQL        | —              |
-| **admin**    | TypeScript     | Express          | Node.js 22      | PostgreSQL        | 8081           |
-| **db**       | —              | PostgreSQL 16    | —               | —                 | —              |
-| **redis**    | —              | Redis 7          | Alpine Linux    | —                 | —              |
-
-### Dependencias clave
-
-| Servicio     | Dependencias destacadas                                               |
-|--------------|-----------------------------------------------------------------------|
-| **catalog**  | `gin-gonic/gin`, `gorm`, `go-gorm/postgres`, OpenTelemetry           |
-| **cart**     | `FastAPI`, `Uvicorn`, `Pydantic`, `psycopg2`, Prometheus client       |
-| **checkout** | `NestJS`, `ioredis`, `class-validator`, OpenTelemetry                 |
-| **orders**   | `gin-gonic/gin`, `gorm`, `go-gorm/postgres`, Prometheus              |
-| **ui**       | `express`, `http-proxy-middleware`                                    |
-| **admin**    | `express`, `pg`, `jsonwebtoken`, `cookie-parser`                      |
-
----
-
-## Variables de entorno
-
-### UI
-| Variable                        | Descripción                  | Default               |
-|---------------------------------|------------------------------|-----------------------|
-| `RETAIL_UI_ENDPOINTS_CATALOG`   | URL del servicio catalog     | `http://catalog:8080` |
-| `RETAIL_UI_ENDPOINTS_CARTS`     | URL del servicio cart        | `http://carts:8080`   |
-| `RETAIL_UI_ENDPOINTS_CHECKOUT`  | URL del servicio checkout    | `http://checkout:8080`|
-| `RETAIL_UI_ENDPOINTS_ORDERS`    | URL del servicio orders      | `http://orders:8080`  |
-
-### Catalog / Orders / Cart
-| Variable                               | Descripción           | Default          |
-|----------------------------------------|-----------------------|------------------|
-| `RETAIL_CATALOG_PERSISTENCE_PROVIDER`  | Tipo de persistencia  | `postgres`       |
-| `RETAIL_CATALOG_PERSISTENCE_ENDPOINT`  | Host:Puerto de la DB  | `db:5432`        |
-| `DB_PASSWORD`                          | Contraseña PostgreSQL | `retailpassword` |
-
-### Checkout
-| Variable                                   | Descripción              | Default               |
-|--------------------------------------------|--------------------------|------------------------|
-| `RETAIL_CHECKOUT_PERSISTENCE_PROVIDER`     | Tipo de persistencia     | `redis`               |
-| `RETAIL_CHECKOUT_PERSISTENCE_REDIS_URL`    | URL de Redis             | `redis://redis:6379`  |
-| `RETAIL_CHECKOUT_ENDPOINTS_ORDERS`         | URL del servicio orders  | `http://orders:8080`  |
-
-### Admin
-| Variable            | Descripción                | Default                   |
-|---------------------|----------------------------|---------------------------|
-| `ADMIN_USERNAME`    | Usuario administrador      | `admin`                   |
-| `ADMIN_PASSWORD`    | Contraseña administrador   | `admin`                   |
-| `ADMIN_JWT_SECRET`  | Secreto para tokens JWT    | `change-me-in-production` |
-
----
-
-## Estructura del repositorio
-
-```
-app/
-├── docker-compose.yml
-├── init-db.sql
-└── src/
-    ├── catalog/        # Go - Catálogo de productos
-    ├── cart/           # Python - Carrito de compras
-    ├── checkout/       # TypeScript/NestJS - Proceso de pago
-    ├── orders/         # Go - Gestión de órdenes
-    ├── ui/             # TypeScript/Express - Frontend
-    └── admin/          # TypeScript/Express - Panel de administración
-```
+La [guía de evidencia](docs/ci-cd-validation.md) identifica qué está demostrado,
+sus límites y qué falta comprobar. Las fuentes y herramientas de apoyo están
+centralizadas en el [índice documental](docs/README.md#fuentes-y-herramientas).
