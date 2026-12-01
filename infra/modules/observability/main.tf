@@ -11,7 +11,7 @@ terraform {
 }
 
 locals {
-  name   = "tero-${var.environment}"
+  name = "tero-${var.environment}"
   alarms = {
     cpu    = { metric = "CPUUtilization", threshold = var.thresholds.cpu }
     memory = { metric = "MemoryUtilization", threshold = var.thresholds.memory }
@@ -29,9 +29,9 @@ data "archive_file" "handler" {
 
 resource "aws_cloudwatch_log_group" "handler" {
   #checkov:skip=CKV_AWS_158:Cifrado administrado por AWS; no crear una CMK de pago en Academy.
-  #checkov:skip=CKV_AWS_338:Tres dias de evidencia operativa para el laboratorio; exportar antes del vencimiento.
+  #checkov:skip=CKV_AWS_338:Catorce dias para investigar alertas en Academy; la retencion anual requiere otra politica de auditoria y presupuesto.
   name              = "/aws/lambda/${local.name}-alarm-handler"
-  retention_in_days = 3
+  retention_in_days = 14
 }
 
 resource "aws_sns_topic" "operations" {
@@ -47,8 +47,8 @@ resource "aws_sqs_queue" "failed_events" {
 
 resource "aws_sqs_queue_policy" "failed_events" {
   queue_url = aws_sqs_queue.failed_events.url
-  policy    = jsonencode({
-    Version   = "2012-10-17"
+  policy = jsonencode({
+    Version = "2012-10-17"
     Statement = [{
       Sid       = "RequireTLS", Effect = "Deny", Principal = "*"
       Action    = "sqs:*", Resource = aws_sqs_queue.failed_events.arn
@@ -124,7 +124,7 @@ resource "aws_cloudwatch_metric_alarm" "resources" {
   threshold           = each.value.threshold
   comparison_operator = "GreaterThanOrEqualToThreshold"
   treat_missing_data  = "notBreaching"
-  dimensions          = {
+  dimensions = {
     ClusterName = var.cluster_name
     ServiceName = var.service_name
   }
@@ -148,7 +148,7 @@ resource "aws_cloudwatch_query_definition" "errors" {
 
 output "operations" {
   description = "Identidad de los recursos para consultas, pruebas de entrega y recuperacion de eventos fallidos."
-  value       = {
+  value = {
     dashboard_name = aws_cloudwatch_dashboard.operations.dashboard_name
     alarm_names    = local.alarm_names
     lambda_name    = aws_lambda_function.handler.function_name

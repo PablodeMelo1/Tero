@@ -251,10 +251,17 @@ recursos AWS. Los escáneres y pruebas siguen siendo obligatorios en el pipeline
 
 La instrumentación nueva incluye `src/telemetry`, compartido por Catalog y
 Orders. Actions suministra ese directorio como contexto Docker nombrado y las
-pruebas Go incluyen su cobertura. Las pruebas Python de scripts incluyen el
+pruebas Go incluyen su cobertura. El módulo tiene su propio `go.mod`/`go.sum` y
+CI valida su grafo y compilación de forma independiente para no depender del
+estado de los módulos consumidores. Las pruebas Python de scripts incluyen el
 handler Lambda; la normalización conserva ambas ubicaciones para SonarCloud.
 Estos cambios deben aprobar su siguiente CI; los resultados de la promoción
 anterior no los validan.
+
+Los locks de UI/Admin y Checkout fijan `cross-spawn` 7.1.0 mediante overrides y
+resolutions. La política de Trivy sigue bloqueando HIGH/CRITICAL en dependencias
+de desarrollo y ejecución; actualizar este paquete no excluye el hallazgo ni
+reduce la severidad exigida.
 
 El módulo de [observabilidad](observability.md) permanece desactivado por defecto.
 Su primera creación y las actualizaciones de Lambda, dashboard o alarmas se

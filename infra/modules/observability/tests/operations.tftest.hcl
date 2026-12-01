@@ -50,7 +50,7 @@ run "only_expected_alarms_can_invoke_labrole_lambda" {
       aws_lambda_function.handler.role == var.lambda_role_arn &&
       aws_lambda_function.handler.reserved_concurrent_executions == 2 &&
       aws_lambda_function_event_invoke_config.handler.maximum_retry_attempts == 2 &&
-      aws_cloudwatch_log_group.handler.retention_in_days == 3 &&
+      aws_cloudwatch_log_group.handler.retention_in_days == 14 &&
       aws_sqs_queue.failed_events.sqs_managed_sse_enabled &&
       aws_sqs_queue.failed_events.message_retention_seconds == 86400 &&
       aws_sns_topic.operations.kms_master_key_id == "alias/aws/sns"

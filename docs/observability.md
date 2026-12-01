@@ -110,7 +110,9 @@ solicitudes de servicios diferentes, no como compradores únicos. Los healthchec
 no integran esas cuentas. Los endpoints Prometheus existentes de Catalog, Cart y
 Orders se conservan, pero esta solución no incorpora un recolector Prometheus.
 
-La retención de logs de aplicación y Lambda es de tres días. Alarmas, dashboard,
+Los logs de aplicación se retienen tres días; los avisos y errores de Lambda,
+catorce días. La ventana de dos semanas permite investigar las alertas entre
+sesiones del laboratorio sin ampliar la retención de los seis servicios. Alarmas, dashboard,
 consultas, ingesta, Lambda, SNS/KMS y SQS pueden consumir crédito aun cuando no
 haya una EC2 encendida; no se supone una bonificación de Free Tier ni un saldo.
 Consultar [precios de CloudWatch](https://aws.amazon.com/cloudwatch/pricing/) y el
@@ -222,7 +224,10 @@ El script agrega la validación y los planes con mocks del módulo nuevo, reutil
 los providers de la raíz. El provider `archive` está fijado en 2.7.1; los hashes
 ZIP del lock provienen de los
 [checksums oficiales](https://releases.hashicorp.com/terraform-provider-archive/2.7.1/terraform-provider-archive_2.7.1_SHA256SUMS).
-La descarga y verificación real por Terraform no se ejecutaron en el entorno local.
+Se comprobaron los ZIP descargados contra los hashes del lock y Terraform
+inicializó los providers desde un mirror temporal. El sandbox impide abrir los
+sockets del protocolo de plugins, por lo que la validación de esquema y los
+planes con mocks requieren el runner de CI o CloudShell.
 
 Activar `enable_observability = true` en `infra/environments/prod.tfvars` como
 cambio revisable. Generar y revisar el plan con la release actual; comprobar que
@@ -299,14 +304,30 @@ describe toda la aplicación ni el gate remoto. Se agrega una prueba Go del mód
 compartido y planes Terraform con mocks para alarmas, permisos, cifrado,
 retención, concurrencia, dashboard y umbrales válidos.
 
-En el entorno local no se dispone de Terraform, Go, Docker accesible, dependencias
-Python de Cart ni acceso de red desde la terminal a AWS. La suite Python ejecutó
+La configuración corregida pasa `terraform fmt -check` con Terraform 1.14.3.
+El módulo Go compartido tiene `go.mod` y `go.sum` propios, generados con Go
+1.26.11, y puede resolver su grafo con `go list -mod=readonly -m all` y compilar
+de forma independiente. Sus versiones transitivas conservan los mínimos ya
+seleccionados en Catalog; Orders se alinea con ese grafo al usar el módulo.
+CI comprueba ese módulo antes de las pruebas de Catalog y suma su lock al cache.
+
+Los tres proyectos Node fijan `cross-spawn` en 7.1.0 mediante overrides npm o
+resolutions Yarn, con locks regenerados por sus gestores. Esto corrige el
+hallazgo CRITICAL registrado por Trivy en 7.0.6; el gate sigue incluyendo las
+dependencias de desarrollo y no se agregó ninguna excepción al CVE.
+
+El entorno local no tiene Docker accesible ni las dependencias Python de Cart.
+Las herramientas Go y Terraform se prepararon temporalmente para estas
+comprobaciones; sus descargas y dependencias se contrastaron con checksums.
+La suite Python ejecutó
 129 pruebas: 128 aprobaron y una conserva un fallo previo al abrir un socket
 local; las suites HTTP existentes de UI y
 Admin también requieren sockets que el sandbox bloquea. No se omitieron esos
-controles en CI. Tampoco se ejecutaron aquí builds, escáneres ni SonarCloud.
-La prueba Go y los planes Terraform están escritos, pendientes de ejecución;
-el diagrama Mermaid se revisó como código, sin comprobar su renderizado.
+controles en CI. Tampoco se ejecutaron aquí builds de contenedores, escáneres ni
+SonarCloud. La ejecución remota inicial de la [PR #28](https://github.com/PablodeMelo1/Tero/pull/28)
+aprobó las pruebas de los seis servicios y Checkov; cada commit corregido debe
+repetir el pipeline completo. El diagrama Mermaid se revisó como código, sin
+comprobar su renderizado. Estos resultados no demuestran un despliegue AWS.
 
 El bloque sigue parcial hasta aplicar la infraestructura y conservar las pruebas
 reales descritas. Persisten además los límites de la solución general: sin alta

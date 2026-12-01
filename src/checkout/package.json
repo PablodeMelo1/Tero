@@ -39,6 +39,7 @@
     "js-yaml": "4.3.2",
     "lodash": "4.18.1",
     "proxy-addr": "2.0.8",
-    "path-to-regexp": "8.4.2"
+    "path-to-regexp": "8.4.2",
+    "cross-spawn": "7.1.0"
   }
 }

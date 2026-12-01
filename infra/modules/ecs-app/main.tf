@@ -21,7 +21,7 @@ locals {
     admin_password   = "${local.parameter_prefix}/admin-password"
     admin_jwt_secret = "${local.parameter_prefix}/admin-jwt-secret"
     init_sql_base64  = base64encode(var.initialization_sql)
-  })) : merge(container, {
+    })) : merge(container, {
     environment = concat(container.environment, [
       { name = "TERO_ENVIRONMENT", value = var.environment }
     ])
