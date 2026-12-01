@@ -12,7 +12,7 @@ import time
 from urllib.error import URLError
 from urllib.request import urlopen
 
-from manifest import validate
+from manifest import load_manifest, validate
 
 ACCOUNT = '975050188085'
 REGION = 'us-east-1'
@@ -209,7 +209,7 @@ class Deployment:
                         pass  # The session may have exited between poll and killpg.
 
     def deploy(self, manifest_path, commit):
-        manifest = json.loads(manifest_path.read_text())
+        manifest = load_manifest(manifest_path, self.root)
         validate(manifest, commit)
         if self.aws('sts', 'get-caller-identity')['Account'] != ACCOUNT:
             raise ValueError('La sesion AWS pertenece a otra cuenta')
@@ -298,7 +298,7 @@ def main():
     args = parser.parse_args()
     deployment = Deployment(args.environment)
     if args.action == 'deploy':
-        deployment.deploy(args.manifest.resolve(), args.commit or '')
+        deployment.deploy(args.manifest, args.commit or '')
     else:
         deployment.cleanup()
 

@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import sys
 
-from manifest import validate
+from manifest import load_manifest, validate
 
 
 def prepare(manifest, commit, environment):
@@ -26,7 +26,7 @@ def main():
     parser.add_argument('--commit', required=True)
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
-    result = prepare(json.loads(args.manifest.read_text()), args.commit, args.environment)
+    result = prepare(load_manifest(args.manifest, root), args.commit, args.environment)
     destination = root / 'infra/environments' / f'{args.environment}.app.tfvars.json'
     # Validate before opening the previous release; invalid input cannot replace it.
     temporary = destination.with_suffix('.json.tmp')

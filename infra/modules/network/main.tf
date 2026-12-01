@@ -21,8 +21,18 @@ variable "subnet_cidr" {
   description = "CIDR de la subred del host."
 }
 
+variable "availability_zone" {
+  type        = string
+  description = "Zona fijada por el caller; no elegir de una lista que pueda crecer."
+}
+
 data "aws_availability_zones" "available" {
   state = "available"
+
+  filter {
+    name   = "zone-name"
+    values = [var.availability_zone]
+  }
 }
 
 resource "aws_vpc" "this" {

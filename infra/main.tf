@@ -22,10 +22,11 @@ data "aws_iam_instance_profile" "lab" {
 }
 
 module "network" {
-  source      = "./modules/network"
-  name        = "tero-${var.environment}"
-  cidr        = var.vpc_cidr
-  subnet_cidr = cidrsubnet(var.vpc_cidr, 4, 0)
+  source            = "./modules/network"
+  name              = "tero-${var.environment}"
+  cidr              = var.vpc_cidr
+  subnet_cidr       = cidrsubnet(var.vpc_cidr, 4, 0)
+  availability_zone = "${var.aws_region}a"
 }
 
 module "host" {

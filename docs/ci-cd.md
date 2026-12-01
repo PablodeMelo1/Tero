@@ -112,6 +112,10 @@ El CD utiliza infraestructura existente y los estados S3 de cada ambiente.
 `deploy_ecs.py` comprueba la cuenta, región, ambiente, host, disco y servicio
 antes de promover la release. `prepare-ecs.py` genera las variables del manifest
 y `terraform.sh` selecciona el backend y los `.tfvars` correspondientes.
+La entrada de release solo puede ser `manifest.json` o `release/manifest.json`
+dentro del proyecto; se admiten sus rutas absolutas, pero se rechazan otras
+ubicaciones, segmentos `..` y enlaces simbólicos antes de leer el JSON. Tanto
+la preparación manual como el CD aplican esa restricción.
 
 La política revisa el plan antes de encender capacidad. Solo permite actualizar
 el servicio existente y registrar o actualizar su definición de tarea, con los

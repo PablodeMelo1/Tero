@@ -1,13 +1,16 @@
 """Verify deployment boundaries before any task can be registered in AWS."""
 import base64
 import copy
+import contextlib
 import importlib.util
+import io
 import json
 from pathlib import Path
 import re
 import stat
 import subprocess
 import sys
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -43,6 +46,72 @@ class ReleaseTests(unittest.TestCase):
                                       (self.manifest, self.commit, '../prod')]:
             with self.subTest(env=env), self.assertRaises(ValueError):
                 load('prepare-ecs').prepare(manifest, commit, env)
+
+
+class ManifestPathTests(unittest.TestCase):
+    def setUp(self):
+        self.module = load('manifest')
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.base = Path(self.directory.name)
+        self.root = self.base / 'project'
+        self.root.mkdir()
+        (self.root / 'release').mkdir()
+        self.data = {'commit': 'a' * 40, 'images': {}}
+        for path in (self.root / 'manifest.json', self.root / 'release/manifest.json'):
+            path.write_text(json.dumps(self.data))
+
+    def test_supported_relative_and_absolute_locations(self):
+        for name in ('manifest.json', 'release/manifest.json'):
+            for path in (Path(name), self.root / name):
+                with self.subTest(path=path):
+                    self.assertEqual(self.module.load_manifest(path, self.root), self.data)
+
+    def test_traversal_outside_files_and_other_checkout_files_are_rejected(self):
+        outside = self.base / 'manifest.json'
+        outside.write_text(json.dumps(self.data))
+        sibling = self.base / 'project-backup'
+        sibling.mkdir()
+        (sibling / 'manifest.json').write_text(json.dumps(self.data))
+        for path in (Path('../manifest.json'), outside, sibling / 'manifest.json',
+                     Path('release/../manifest.json'), Path('.env'), Path('other.json')):
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                self.module.load_manifest(path, self.root)
+
+    def test_file_symlinks_are_rejected_even_when_target_is_inside_checkout(self):
+        source = self.root / 'manifest.json'
+        source.unlink()
+        outside = self.base / 'manifest.json'
+        outside.write_text(json.dumps(self.data))
+        for target in (outside, self.root / 'release/manifest.json'):
+            source.symlink_to(target)
+            with self.subTest(target=target), self.assertRaisesRegex(ValueError, 'simbolicos'):
+                self.module.load_manifest(source, self.root)
+            source.unlink()
+
+    def test_release_directory_symlink_is_rejected(self):
+        (self.root / 'release/manifest.json').unlink()
+        (self.root / 'release').rmdir()
+        (self.root / 'release').symlink_to(self.base, target_is_directory=True)
+        (self.base / 'manifest.json').write_text(json.dumps(self.data))
+        with self.assertRaisesRegex(ValueError, 'simbolicos'):
+            self.module.load_manifest(Path('release/manifest.json'), self.root)
+
+    def test_invalid_manifest_does_not_replace_previous_environment_release(self):
+        (self.root / 'scripts').mkdir()
+        destination = self.root / 'infra/environments/dev.app.tfvars.json'
+        destination.parent.mkdir(parents=True)
+        destination.write_text('previous-release')
+        module = load('prepare-ecs')
+        for name, contents in (('../manifest.json', '{}'), ('manifest.json', '{invalid-json')):
+            (self.root / name).write_text(contents)
+            with patch.object(module, '__file__', str(self.root / 'scripts/prepare-ecs.py')), \
+                 patch.object(sys, 'argv', ['prepare-ecs.py', 'dev', '--manifest', name,
+                                           '--commit', 'a' * 40]), \
+                 contextlib.redirect_stdout(io.StringIO()), self.assertRaises(ValueError):
+                module.main()
+            self.assertEqual(destination.read_text(), 'previous-release')
+            self.assertFalse(destination.with_suffix('.json.tmp').exists())
 
 
 class TaskBoundariesTests(unittest.TestCase):

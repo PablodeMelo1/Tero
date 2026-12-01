@@ -15,7 +15,7 @@ futura ni sobre checks remotos todavía no ejecutados.
 | Funcionamiento de Tero | Ocho contenedores saludables, cinco rutas HTTP y compra completa por ambiente. | Recorrido visual de navegador y E2E de gestión de Admin en la nube. |
 | Conservación de datos | La misma orden se recuperó después de apagar/encender cada EC2. | Backup/restauración, pérdida de volumen y prueba independiente de Redis. |
 | Cierre operativo | Los tres hosts fueron consultados en estado `stopped`. | Comprobar otra vez al renovar Academy, que puede reiniciarlos. |
-| CD hacia ECS | Código preparado y 21 pruebas nuevas locales aprobadas con simulaciones. | Publicar/revisar cambios y ejecutar promoción completa desde Actions. |
+| CD hacia ECS | Código publicado en la PR #27; tests de servicios y scripts aprobados en Actions. | Resolver gates de infraestructura y SonarCloud, revisar la PR y ejecutar la promoción completa. |
 
 La arquitectura y sus decisiones están en [AWS Academy](aws-academy.md) y
 [ECS](ecs.md); los gates y la operación del pipeline están en [CI/CD](ci-cd.md).
@@ -140,6 +140,17 @@ Las defensas relevantes para explicar la solución son las listas permitidas de
 rutas y métodos en la API GitHub, JSON separado de argumentos, validación del
 commit y de referencias inmutables y destinos de escritura de reportes acotados.
 La instalación Python usa locks con hashes y `--only-binary=:all:`.
+La lectura del manifest de ECS selecciona entre dos ubicaciones fijas del
+proyecto (`manifest.json` y `release/manifest.json`), sin abrir rutas arbitrarias
+recibidas por CLI. Rechaza enlaces simbólicos de archivo o directorio, rutas
+externas y segmentos `..`; una entrada inválida no reemplaza las variables de
+la release anterior. La restricción se aplica también al despliegue antes de
+consultar AWS.
+
+Las descargas del plugin SSM limitan el protocolo inicial y las redirecciones a
+HTTPS mediante `--proto '=https'` y `--proto-redir '=https'`, manteniendo la
+comprobación de fingerprint, firma y versión antes de instalarlo. Esas opciones
+se documentan en el [manual de curl](https://curl.se/docs/manpage.html#--proto-redir).
 
 Las pruebas de `sonar_gate.py` y `normalize_coverage.py` comprueban que rutas
 maliciosas dentro de un reporte se tratan como contenido y no cambian su destino.
@@ -147,12 +158,25 @@ Sustentan una propuesta de falso positivo para los hallazgos de path traversal
 registrados. La clasificación o cierre definitivo del issue debe comprobarse en
 SonarCloud; la prueba local no modifica el servicio remoto ni suprime sus reglas.
 
+La IPv4 pública del host y la retención de tres días son puntos de revisión de
+seguridad del diseño, distintos del flujo de lectura del manifest. La IPv4 se
+usa para la salida HTTPS sin NAT; los tres ambientes tienen `operator_cidrs=[]`,
+no publican DB/Redis ni SSH, y el CD usa túneles SSM. La retención corta limita
+logs y costos del laboratorio; no ofrece un historial de auditoría prolongado.
+Son decisiones de la etapa Academy, con TLS/exposición final y observabilidad
+completa todavía pendientes. Esta justificación no equivale a haber marcado
+los hotspots como revisados en SonarCloud: esa revisión debe realizarse y
+conservarse en el servicio. Ver la distinción de
+[hotspots y su revisión](https://docs.sonarsource.com/sonarqube-for-vs-code/using/security-hotspots).
+
 ## Validación local del nuevo CD ECS
 
 | Comprobación | Último resultado disponible |
 | --- | --- |
 | Nuevas pruebas `test_ecs_deployment.py` | 21 aprobadas con mocks y archivos temporales. |
-| Suite Python completa | 101 ejecutadas: 100 aprobadas y una prueba previa de Compose con `PermissionError` al abrir un socket HTTP local. |
+| Suite Python completa | 109 ejecutadas: 108 aprobadas y una prueba previa de Compose con `PermissionError` al abrir un socket HTTP local. |
+| Restricción del manifest | Cinco pruebas aprobadas: ubicaciones permitidas, traversal, rutas externas, symlinks y conservación de la release previa. |
+| Instalador SSM | Tres pruebas con herramientas simuladas: HTTPS obligatorio y rechazo de firma o fingerprint incorrectos antes de instalar, con limpieza de temporales. |
 | Cobertura diagnóstica de `deploy_ecs.py` | 97 % de líneas con `trace`; no es el gate de cobertura nueva de SonarCloud. |
 | Tres workflows YAML | Parseados; acciones por SHA y sintaxis Bash de sus pasos correctas. |
 | Scripts y comandos | AST/compilación Python, sintaxis Bash y revisión de espacios correctas. |
@@ -177,9 +201,31 @@ por túneles, lectura real del montaje, consumo de crédito ni apagado de EC2.
 
 ## Qué falta para cerrar la promoción automática
 
-Los GitHub Environments fueron informados como configurados y la PR será creada
-por el usuario. Quedan publicar/revisar los cambios, ejecutar los checks de esa
-rama y promover una release por Dev → Test → Prod con su aprobación. Se necesita
+Los GitHub Environments fueron informados como configurados y el código está en
+la [PR #27](https://github.com/PablodeMelo1/Tero/pull/27), commit
+`2d50434a513b5bdc3f523b3ae0251221268e8c8f`. La
+[ejecución 46556462451](https://github.com/PablodeMelo1/Tero/actions/runs/46556462451)
+aprobó los tests de los seis servicios, los tests y cobertura de scripts, SAST,
+secretos y dependencias. Esto incluye la prueba con socket que no pudo ejecutarse
+en el sandbox local. No implica que todos los gates estén aprobados.
+
+Terraform quedó bloqueado en formato, antes de validar esquema o ejecutar sus
+tests; Checkov falló y SonarCloud señaló vulnerabilidades nuevas. Las correcciones
+locales del manifest, HTTPS y formato requieren otro análisis remoto. El JSON
+`checkov-terraform.json` del artefacto `security-infrastructure` informa 32
+controles aprobados, nueve omitidos según sus excepciones, cero errores de
+parseo y un único fallo: `CKV_AWS_394`, por consultar zonas sin fijar su identidad.
+La configuración corregida filtra por `zone-name` para conservar `us-east-1a`
+en los tres ambientes, sin añadir una excepción al control. Es el criterio de
+la [regla de Checkov](https://github.com/bridgecrewio/checkov/blob/main/checkov/terraform/checks/data/aws/AWSAvailabilityZonesUnfiltered.py);
+la nueva ejecución del escáner y el plan contra AWS siguen pendientes.
+No se construyeron ni publicaron
+imágenes nuevas ni se ejecutaron despliegues en ese run. Los scripts de
+validación muestran las diferencias de formato y el JSON de Checkov en el log,
+conservando el fallo del comando y los reportes como artefactos.
+
+Quedan resolver esos controles, revisar la PR y promover una release por
+Dev → Test → Prod con su aprobación. Se necesita
 conservar la evidencia de revisión, digests, resultados funcionales y apagado de
 cada ambiente, y comprobar los permisos de Run Command y port forwarding con las
 credenciales temporales seleccionadas.

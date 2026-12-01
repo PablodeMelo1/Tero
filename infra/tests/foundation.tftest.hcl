@@ -6,7 +6,7 @@ mock_provider "aws" {
     defaults = { arn = "arn:aws:iam::975050188085:role/LabRole" }
   }
   mock_data "aws_availability_zones" {
-    defaults = { names = ["us-east-1a", "us-east-1b"] }
+    defaults = { names = ["us-east-1a"] }
   }
 }
 
@@ -16,7 +16,7 @@ variables {
   vpc_cidr                = "10.10.0.0/16"
   application_environment = "dev"
   application_commit      = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-  application_images      = {
+  application_images = {
     admin    = "docker.io/example/tero-admin@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
     catalog  = "docker.io/example/tero-catalog@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
     cart     = "docker.io/example/tero-cart@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
@@ -35,6 +35,10 @@ run "no_compute_by_default" {
   assert {
     condition     = output.application == null
     error_message = "La base no debe desplegar la aplicacion sin una release explicita."
+  }
+  assert {
+    condition     = output.network.availability_zone == "us-east-1a"
+    error_message = "La zona debe conservar la ubicacion de las subredes y discos existentes."
   }
 }
 
@@ -102,7 +106,7 @@ run "application_rejects_wrong_environment_or_mutable_images" {
     enable_application      = true
     application_environment = "prod"
     application_commit      = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-    application_images      = {
+    application_images = {
       admin    = "docker.io/example/tero-admin:latest"
       catalog  = "docker.io/example/tero-catalog:latest"
       cart     = "docker.io/example/tero-cart:latest"

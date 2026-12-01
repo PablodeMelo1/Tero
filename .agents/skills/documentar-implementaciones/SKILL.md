@@ -1,6 +1,6 @@
 ---
 name: documentar-implementaciones
-description: Consolidar en español la documentación del resultado de un objetivo de Tero, explicando arquitectura, funcionamiento, decisiones y evidencia para comprender la solución y preparar la defensa. Aplicar al completar un objetivo, cambiar de forma relevante una solución documentada o recibir una solicitud de documentación; los avances intermedios no requieren una bitácora.
+description: Consolidar en español la documentación del resultado de un objetivo de Tero, explicando arquitectura, funcionamiento, decisiones y evidencia, con diagramas Mermaid cuando ayuden a comprender la solución y preparar la defensa. Aplicar al completar un objetivo, cambiar de forma relevante una solución documentada o recibir una solicitud de documentación; los avances intermedios no requieren una bitácora.
 ---
 
 # Documentar el resultado de los objetivos de Tero
@@ -58,6 +58,24 @@ Usar la profundidad que requiera el objetivo, sin imponer secciones vacías:
 Explicar los términos técnicos al usarlos y relacionarlos con Tero. Priorizar
 texto conectado y ejemplos concretos sobre listados de archivos o salidas de
 consola. Una guía debe poder leerse sin conocer el historial de la conversación.
+
+## Gráficos y diagramas
+
+Incluir gráficos cuando ayuden a visualizar o explicar la solución. Preferir
+**Mermaid** dentro del Markdown para arquitectura, relaciones entre componentes,
+separación de ambientes, flujos de CI/CD, recorridos de solicitudes y secuencias
+de interacción. Elegir el tipo de diagrama que mejor aclare el concepto.
+
+Representar la solución vigente con nombres consistentes con el código. Marcar
+claramente cualquier componente o flujo propuesto que todavía esté pendiente.
+Acompañar el gráfico con una explicación breve de cómo leerlo y qué decisión o
+comportamiento permite entender. Mantenerlo legible; dividirlo si combina temas
+que se explican mejor por separado.
+
+Los gráficos complementan la explicación, sin reemplazar sus decisiones,
+evidencias o límites. No agregarlos por decoración ni exigir uno en cada sección.
+Revisar su sintaxis y coherencia con la guía; comprobar el renderizado cuando
+haya una herramienta disponible y distinguirlo de una revisión solo del código.
 
 ## Ejemplo de alcance: tres ambientes AWS
 

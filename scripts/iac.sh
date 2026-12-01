@@ -8,8 +8,8 @@ scan() {
 }
 # Require health checks, a non-root runtime user and versioned base images.
 scan --directory src --framework dockerfile --check CKV_DOCKER_2,CKV_DOCKER_3,CKV_DOCKER_7 \
-  --compact --quiet --output json > reports/checkov-docker.json
+  --compact --quiet --output json | tee reports/checkov-docker.json
 if find . -path './.git' -prune -o -path '*/node_modules' -prune -o -path '*/.terraform' -prune -o -name '*.tf' -print | grep -q .; then
   scan --directory . --framework terraform --skip-path node_modules --skip-path .terraform \
-    --compact --quiet --output json > reports/checkov-terraform.json
+    --compact --quiet --output json | tee reports/checkov-terraform.json
 fi

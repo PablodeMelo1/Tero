@@ -8,7 +8,7 @@ terraform {
 
 locals {
   parameter_prefix = "arn:aws:ssm:${var.region}:${var.account_id}:parameter/tero/${var.environment}"
-  containers       = templatefile("${path.module}/containers.json.tftpl", {
+  containers = templatefile("${path.module}/containers.json.tftpl", {
     image_admin      = var.images.admin
     image_catalog    = var.images.catalog
     image_cart       = var.images.cart

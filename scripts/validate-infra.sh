@@ -4,7 +4,7 @@ root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 cd -- "$root"
 unset TF_DATA_DIR
 export TF_WORKSPACE=default
-terraform fmt -check -recursive infra
+terraform fmt -check -diff -recursive infra
 terraform -chdir=infra init -backend=false -input=false
 terraform -chdir=infra validate
 terraform -chdir=infra test

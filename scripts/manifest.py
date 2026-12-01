@@ -7,6 +7,19 @@ import sys
 SERVICES = ('admin', 'catalog', 'cart', 'checkout', 'orders', 'ui')
 
 
+def load_manifest(path, root):
+    """Read only the two supported release locations in the project checkout."""
+    root = root.resolve(strict=True)
+    requested = root / Path(path)
+    # CLI input selects a known location; it never becomes the path we open.
+    for candidate in (root / 'manifest.json', root / 'release' / 'manifest.json'):
+        if requested == candidate:
+            if candidate.resolve(strict=True) != candidate:
+                raise ValueError('El manifest no puede usar enlaces simbolicos')
+            return json.loads(candidate.read_text(encoding='utf-8'))
+    raise ValueError('Usar manifest.json o release/manifest.json dentro del proyecto')
+
+
 def validate(data, expected_sha):
     if not re.fullmatch(r'[0-9a-f]{40}', expected_sha) or data.get('commit') != expected_sha:
         raise ValueError('Release does not belong to the expected commit')

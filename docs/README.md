@@ -22,14 +22,14 @@ necesarias para mantenerlo, sin depender de una crónica del trabajo.
 | Infraestructura | Tres ambientes AWS con redes, clústeres, hosts, secretos, discos y estados propios. |
 | Aplicación en AWS | Ocho contenedores sanos, cinco rutas HTTP, compra y conservación de una orden tras apagar/encender en cada ambiente. |
 | Operación económica | Último estado confirmado: las tres EC2 detenidas; los discos conservados siguen consumiendo crédito. |
-| CD hacia ECS | Implementación local con pruebas simuladas; promoción real desde Actions pendiente. |
+| CD hacia ECS | Código en la PR #27, tests de servicios y scripts aprobados en Actions; gates de infraestructura y calidad pendientes. |
 
 La misma release fue comprobada manualmente en los tres ambientes. Promover
 código y separar sus datos son responsabilidades distintas: el pipeline mueve
 imágenes y cada ambiente conserva sus secretos y almacenamiento.
 
 La configuración de los tres GitHub Environments fue informada como completada.
-Quedan revisar/publicar la PR y comprobar sus checks y la primera promoción ECS.
+Quedan resolver los gates y revisar la PR #27, y comprobar la primera promoción ECS.
 Las guías también identifican los objetivos pendientes de observabilidad,
 serverless, TLS, backups y recuperación, sin presentarlos como implementados.
 
@@ -40,6 +40,10 @@ una solución. Se mantiene la guía temática con arquitectura, funcionamiento,
 decisiones, validación y límites. Los procedimientos se incluyen cuando ayudan
 a operar o recuperar el sistema. Los logs extensos pertenecen a reportes y
 artefactos, y las conclusiones relevantes se resumen en la guía de evidencia.
+
+Cuando una representación visual facilite comprender la arquitectura o sus
+flujos, las guías incorporan diagramas Mermaid con una explicación breve,
+diferenciando los componentes implementados de los que todavía están propuestos.
 
 La regla está definida en [AGENTS.md](../AGENTS.md) y la skill
 [documentar-implementaciones](../.agents/skills/documentar-implementaciones/SKILL.md).

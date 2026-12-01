@@ -51,6 +51,10 @@ La [guía de aplicación ECS](ecs.md) explica los ocho contenedores y su comunic
 
 Los identificadores comprobados permiten reconocer los recursos durante la
 operación. Los tres hosts y sus discos de datos están en `us-east-1a`.
+La configuración fija la zona `a` de `aws_region` y consulta únicamente ese
+nombre mediante el filtro `zone-name`. Con la región actual conserva
+`us-east-1a`; la incorporación de otras zonas a AWS no amplía el resultado de
+esa consulta. EC2 y EBS siguen utilizando la zona de la misma subred.
 
 | Ambiente | EC2 | EBS de datos | VPC |
 | --- | --- | --- | --- |

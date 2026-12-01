@@ -8,7 +8,7 @@ variables {
   execution_role_arn = "arn:aws:iam::975050188085:role/LabRole"
   release_commit     = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
   initialization_sql = "CREATE DATABASE catalogdb;"
-  images             = {
+  images = {
     admin    = "docker.io/example/tero-admin@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
     catalog  = "docker.io/example/tero-catalog@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
     cart     = "docker.io/example/tero-cart@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"

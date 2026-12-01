@@ -5,7 +5,7 @@ output "environment" {
 
 output "application" {
   description = "Servicio, revision y logs de Tero; null mientras la aplicacion no este habilitada."
-  value       = var.enable_application ? {
+  value = var.enable_application ? {
     service_name        = module.application[0].service_name
     task_definition_arn = module.application[0].task_definition_arn
     log_group_name      = module.application[0].log_group_name
