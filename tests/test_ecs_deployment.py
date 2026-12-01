@@ -174,6 +174,67 @@ class Operations(unittest.TestCase):
             self.deploy.run(['aws', 'ecs'], report='error.log')
         self.assertIn('explicit deny', (self.root / 'reports/error.log').read_text())
 
+    def test_wait_service_waits_for_completed_even_with_one_running_task(self):
+        pending = service()
+        pending['services'][0].update(runningCount=0, pendingCount=1)
+        pending['services'][0]['deployments'][0]['rolloutState'] = 'IN_PROGRESS'
+        running = service()
+        running['services'][0]['deployments'][0]['rolloutState'] = 'IN_PROGRESS'
+        multiple = copy.deepcopy(running)
+        multiple['services'][0]['deployments'].append({
+            'taskDefinition': ARN[:-1] + '1', 'rolloutState': 'FAILED'})
+        self.deploy.aws = MagicMock(side_effect=[pending, multiple, running, service()])
+        with patch.object(ecs.time, 'sleep') as sleep:
+            self.deploy.wait_service('tero-test', ARN)
+        self.assertEqual(self.deploy.aws.call_count, 4)
+        self.assertEqual(sleep.call_count, 3)
+        sleep.assert_called_with(10)
+        report = json.loads((self.root / 'reports/ecs-service.json').read_text())
+        self.assertEqual(report['expected_task_definition'], ARN)
+        self.assertEqual(report['response'], service())
+
+    def test_wait_service_blocks_rollback_failed_rollout_and_invalid_service(self):
+        rollback = service()
+        rollback['services'][0]['taskDefinition'] = ARN[:-1] + '1'
+        failed = service()
+        failed['services'][0]['deployments'][0].update(
+            rolloutState='FAILED', rolloutStateReason='deployment circuit breaker triggered')
+        inactive = service()
+        inactive['services'][0]['status'] = 'DRAINING'
+        wrong_name = service()
+        wrong_name['services'][0]['serviceName'] = 'tero-prod'
+        wrong_capacity = service()
+        wrong_capacity['services'][0]['desiredCount'] = 2
+        for response in (rollback, failed, inactive, wrong_name, wrong_capacity,
+                         {'services': []}, {'failures': [{'reason': 'MISSING'}]}):
+            self.deploy.aws = MagicMock(return_value=response)
+            with self.subTest(response=response), patch.object(ecs.time, 'sleep') as sleep:
+                with self.assertRaises(ValueError):
+                    self.deploy.wait_service('tero-test', ARN)
+                sleep.assert_not_called()
+                report = json.loads((self.root / 'reports/ecs-service.json').read_text())
+                self.assertEqual(report['response'], response)
+
+    def test_wait_service_times_out_and_preserves_last_rollout_reason(self):
+        response = service()
+        response['services'][0]['deployments'][0].update(
+            rolloutState='IN_PROGRESS', rolloutStateReason='ECS deployment in progress.')
+        self.deploy.aws = MagicMock(return_value=response)
+        with patch.object(ecs.time, 'sleep') as sleep:
+            with self.assertRaisesRegex(RuntimeError, 'Timeout.*COMPLETED'):
+                self.deploy.wait_service('tero-test', ARN)
+        self.assertEqual(self.deploy.aws.call_count, 61)
+        self.assertEqual(sleep.call_count, 60)
+        report = json.loads((self.root / 'reports/ecs-service.json').read_text())
+        self.assertEqual(report['response'], response)
+
+    def test_wait_service_does_not_retry_revoked_aws_credentials(self):
+        self.deploy.aws = MagicMock(side_effect=RuntimeError('ExpiredToken'))
+        with patch.object(ecs.time, 'sleep') as sleep:
+            with self.assertRaisesRegex(RuntimeError, 'ExpiredToken'):
+                self.deploy.wait_service('tero-test', ARN)
+        sleep.assert_not_called()
+
     def mock_calls(self, *, bad_plan=False, rollback=False, wrong_host=False):
         def run(command, **kwargs):
             if command[0] == 'terraform':

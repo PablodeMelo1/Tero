@@ -135,6 +135,18 @@ plan guardado y comprueba una tarea saludable, ocho contenedores, la EC2 correct
 los digests y la revisión solicitada. Si ECS volvió a otra revisión por circuit
 breaker, estar estable no alcanza para aprobar el job.
 
+La espera consulta `describe-services` cada diez segundos, hasta 61 consultas,
+y exige `rolloutState=COMPLETED` para la revisión esperada, un único despliegue,
+una tarea ejecutándose y ninguna pendiente. Conserva la última respuesta y el
+ARN esperado en `reports/ecs-service.json`, dentro del artefacto del ambiente.
+Un estado `IN_PROGRESS` continúa esperando durante aproximadamente diez minutos;
+un fallo de la revisión, cambio de revisión, servicio inválido o error de acceso
+bloquea el job. No se usa como criterio suficiente el waiter
+[`services-stable`](https://docs.aws.amazon.com/cli/latest/reference/ecs/wait/services-stable.html):
+solo exige un despliegue y que `runningCount` coincida con `desiredCount`, por lo
+que puede terminar antes de que el rollout esté `COMPLETED`. Luego se comprueba
+por separado la salud de los ocho contenedores y se ejecutan las pruebas HTTP.
+
 Las pruebas acceden al ambiente por túneles Session Manager: runner 18080 hacia
 UI 8080 y runner 18081 hacia Admin 8081. ZAP corre en Docker en la red host del
 runner y utiliza esos túneles. El Security Group conserva el ingreso cerrado;
@@ -255,8 +267,10 @@ pruebas Go incluyen su cobertura. El módulo tiene su propio `go.mod`/`go.sum` y
 CI valida su grafo y compilación de forma independiente para no depender del
 estado de los módulos consumidores. Las pruebas Python de scripts incluyen el
 handler Lambda; la normalización conserva ambas ubicaciones para SonarCloud.
-Estos cambios deben aprobar su siguiente CI; los resultados de la promoción
-anterior no los validan.
+Estos cambios aprobaron CI para `36b96a8` en la
+[ejecución 46731189202](https://github.com/PablodeMelo1/Tero/actions/runs/46731189202),
+incluidos builds, escaneos, integración y compra E2E. La ejecución de PR omitió
+publicación y despliegues; cada commit futuro debe repetir sus controles.
 
 Los locks de UI/Admin y Checkout fijan `cross-spawn` 7.1.0 mediante overrides y
 resolutions. La política de Trivy sigue bloqueando HIGH/CRITICAL en dependencias
