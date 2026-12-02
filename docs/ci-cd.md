@@ -288,6 +288,17 @@ severidad exigida. Las pruebas del control Sonar cubren el reporte sin líneas,
 los contadores obligatorios y el rechazo de métricas parciales; el escaneo de
 dependencias y el gate remoto se validan en cada ejecución de Actions.
 
+Las imágenes finales de UI, Admin, Checkout y Cart exigen `libcrypto3` y
+`libssl3` >=3.5.10-r0 desde los repositorios de Alpine 3.23 para corregir los
+hallazgos HIGH CVE-2026-107494 y CVE-2026-124709 de sus bases fijadas por digest.
+La versión está disponible en los paquetes oficiales
+[libcrypto3](https://pkgs.alpinelinux.org/package/v3.23/main/x86_64/libcrypto3) y
+[libssl3](https://pkgs.alpinelinux.org/package/v3.23/main/x86_64/libssl3).
+Cart conserva además su mínimo de Kerberos. Si el repositorio no ofrece las
+versiones exigidas, la construcción falla; no se silencian los hallazgos.
+El parche queda preparado en los Dockerfiles: su construcción, escaneo de
+seguridad e integración deben aprobarse en Actions antes de promover la release.
+
 El módulo de [observabilidad](observability.md) tiene activación explícita en Prod,
 aplicada por CloudShell y preparada en `infra/environments/prod.tfvars` para
 integrar a `main` antes de otra promoción.

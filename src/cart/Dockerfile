@@ -1,6 +1,7 @@
 FROM python:3.12-alpine3.23@sha256:9a7b46da82fe49a9118e0aa7e35ac3b831aa53ad4f4ebf3e16654732bc958a62 AS runtime-base
-# The pinned base contains krb5-libs 1.22.1; require the patched package.
-RUN apk add --no-cache 'krb5-libs>=1.22.3-r0'
+# Require patched Kerberos and OpenSSL libraries from the pinned Alpine branch.
+RUN apk add --no-cache 'krb5-libs>=1.22.3-r0' \
+    'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0'
 
 FROM runtime-base AS build
 WORKDIR /app
