@@ -12,8 +12,10 @@ y ya está integrada en `main`. Los controles de código, infraestructura,
 imágenes e integración aprobaron en Actions y la publicación en Docker Hub está
 comprobada. La primera promoción real por Dev → Test → Prod se completó con éxito,
 incluida la aprobación humana de Prod y el apagado de cada EC2 al finalizar.
-La release comprobada es `5c1348ad7815488041efd109064aeb505dcad4e6`, en la
-[ejecución 46563935070](https://github.com/PablodeMelo1/Tero/actions/runs/46563935070).
+La última release comprobada es `ca8c0af34fed718cede2654d7ac1977ac65e9524`, en la
+[ejecución 46774385515](https://github.com/PablodeMelo1/Tero/actions/runs/46774385515).
+Incluye las imágenes instrumentadas y la corrección que espera el rollout
+`COMPLETED`; los logs confirman validación y apagado en los tres ambientes.
 El funcionamiento se explica en [ECS](ecs.md); los resultados y sus límites
 se respaldan en [validación](ci-cd-validation.md).
 
@@ -277,7 +279,9 @@ resolutions. La política de Trivy sigue bloqueando HIGH/CRITICAL en dependencia
 de desarrollo y ejecución; actualizar este paquete no excluye el hallazgo ni
 reduce la severidad exigida.
 
-El módulo de [observabilidad](observability.md) permanece desactivado por defecto.
+El módulo de [observabilidad](observability.md) tiene activación explícita en Prod,
+aplicada por CloudShell y preparada en `infra/environments/prod.tfvars` para
+integrar a `main` antes de otra promoción.
 Su primera creación y las actualizaciones de Lambda, dashboard o alarmas se
 aplican mediante un plan de infraestructura revisado. El CD mantiene su política
 de actualizar únicamente tarea y servicio: rechaza esos cambios ajenos a una

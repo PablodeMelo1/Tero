@@ -24,7 +24,7 @@ necesarias para mantenerlo, sin depender de una crónica del trabajo.
 | Aplicación en AWS | Ocho contenedores sanos, cinco rutas HTTP, compra y conservación de una orden tras apagar/encender en cada ambiente. |
 | Operación económica | Los tres jobs de despliegue confirmaron el apagado de sus EC2 al terminar; se conservan discos y datos. |
 | CD hacia ECS | Promoción real aprobada en Actions: Dev → Test → aprobación humana → Prod, con validación y apagado por ambiente. |
-| Observabilidad y serverless | Código y CI aprobados: logs JSON, dashboard, dos alarmas y Lambda/SNS con cola de fallos. Despliegue y demostración AWS pendientes. |
+| Observabilidad y serverless | Dashboard, métricas/logs, alarmas y avisos comprobados. Umbrales restaurados a 80/85, smoke aprobado y cola sin pendientes en la consulta. Exportación y apagado confirmados; integración de activación pendiente. |
 
 La misma release fue promovida por el pipeline a los tres ambientes. Promover
 código y separar sus datos son responsabilidades distintas: el pipeline mueve
@@ -34,8 +34,8 @@ Las restricciones de ramas de los tres GitHub Environments se verificaron
 desde el CD y GitHub registró la aprobación de Pablo para Prod. La
 [evidencia consolidada](ci-cd-validation.md#promoción-automática-comprobada-y-límites)
 identifica el commit, los jobs y los artefactos de esta validación.
-La [guía de observabilidad](observability.md) distingue la implementación local
-de su aplicación y demostración pendientes en AWS. TLS, backups y recuperación
+La [guía de observabilidad](observability.md) distingue las imágenes promovidas
+de los recursos de monitoreo creados y su demostración comprobada en AWS. TLS, backups y recuperación
 también conservan sus pendientes propios.
 
 ## Criterio de mantenimiento

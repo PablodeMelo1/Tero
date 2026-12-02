@@ -157,9 +157,10 @@ CloudWatch, con retención de tres días y cifrado administrado. Cada flujo perm
 identificar el contenedor. El código nuevo agrega `TERO_ENVIRONMENT` y logs JSON
 de solicitudes en los seis servicios, con rutas de plantilla y sin cuerpos,
 cabeceras ni identificadores de clientes. PostgreSQL y Redis conservan su formato
-nativo. La release AWS comprobada es anterior a esta instrumentación: falta
-promover las imágenes y verificar allí los registros. El dashboard, las métricas
-seleccionadas, alarmas y Lambda preparados se explican en
+nativo. La release `ca8c0af34fed718cede2654d7ac1977ac65e9524` promovió las
+imágenes instrumentadas a los tres ambientes; en Prod se verificaron registros
+JSON de los seis servicios, métricas, dashboard y avisos de alarmas. El dashboard,
+las métricas seleccionadas, alarmas y Lambda aplicados se explican en
 [observabilidad](observability.md), con sus pruebas y límites.
 
 ## Promoción de una release

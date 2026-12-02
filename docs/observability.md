@@ -7,29 +7,97 @@ dos alarmas de recursos y una Lambda que transforma sus cambios de estado en
 avisos operativos. Los recursos nuevos están definidos en el módulo Terraform
 `observability`, con activación explícita mediante `enable_observability=true`.
 El valor predeterminado es `false`: incorporar este código no crea recursos por sí
-solo. Dev y Test reciben la instrumentación de aplicación al promover las imágenes;
+solo. La activación de Prod se aplicó desde CloudShell y está preparada en
+`infra/environments/prod.tfvars` para integrarla a `main` antes de otra promoción.
+Dev y Test reciben la instrumentación de aplicación al promover las imágenes;
 dashboard, alarmas, Lambda, SNS y cola de fallos se reservan para Prod.
 
-**CI aprobado; aplicación y demostración en AWS pendientes.** La
-[ejecución 46731189202](https://github.com/PablodeMelo1/Tero/actions/runs/46731189202)
-aprobó el commit `36b96a823d4f8c4c88195ef800f39fc29e5e4927`: pruebas, Terraform
-con mocks, seguridad, SonarCloud, builds y escaneos de seis imágenes, integración
-y compra E2E. Tras integrar la PR #28, la
-[ejecución de main 46750870259](https://github.com/PablodeMelo1/Tero/actions/runs/46750870259)
-aprobó CI y publicó las imágenes, pero el reintento de Dev falló al comprobar
-el estado de la revisión. La consulta de ECS compartida mostró `tero-dev:2`
-en `IN_PROGRESS`; Test y Prod no se ejecutaron. La corrección local de la espera
-se explica en [CI/CD](ci-cd.md#cómo-despliega-el-job-ecs).
-La promoción AWS registrada en
-[validación](ci-cd-validation.md#promoción-automática-comprobada-y-límites)
-corresponde a la release anterior y no demuestra esta instrumentación. Todavía
-deben comprobarse permisos de Academy, datos reales del dashboard, disparos de
-alarmas, procesamiento Lambda y recuperación.
+**Recursos, telemetría, evaluación de alarmas y avisos comprobados en Prod;
+ensayo cerrado e integración a main pendiente.** Las imágenes instrumentadas se promovieron
+a los tres ambientes. La
+[ejecución 46774385515](https://github.com/PablodeMelo1/Tero/actions/runs/46774385515)
+aprobó los 23 jobs en su primer intento, sobre
+`ca8c0af34fed718cede2654d7ac1977ac65e9524`: controles de código e infraestructura,
+calidad, seguridad, seis imágenes, integración, publicación y los tres despliegues.
+Test agregó compra E2E y DAST. Los logs de cada ambiente confirman esa misma
+release validada en ECS y el apagado de su host. La espera por revisión
+`COMPLETED`, explicada en [CI/CD](ci-cd.md#cómo-despliega-el-job-ecs), aprobó también
+en AWS. La evidencia se conserva en [validación](ci-cd-validation.md#ci-de-observabilidad-y-serverless).
+
+La salida CloudShell compartida confirma `13 added, 0 changed, 0 destroyed`:
+dashboard, grupo de logs Lambda, dos alarmas, dos consultas guardadas, función,
+configuración de reintentos, dos permisos de invocación, SNS, SQS y política
+de la cola. Se conservan la release `ca8c0af`, la revisión `tero-prod:2`, la EC2
+`i-0d0c439d9830bbef1` y el EBS `vol-08b540e78e807949f`.
+Los outputs identifican `tero-prod-operations`, `tero-prod-alarm-handler`,
+`tero-prod-cpu-high`, `tero-prod-memory-high` y `tero-prod-alarm-failures`.
+
+La creación confirma los permisos de aprovisionamiento usados. La posterior
+simulación de estados confirmó procesamiento Lambda y aceptación de avisos por
+SNS; la entrega a la cola de fallos no se ensayó.
+El verificador ejecutado desde CloudShell aprobó a las
+`2026-12-02T01:07:42Z`: seis puntos reales por métrica ECS, CPU de 13,09 % y
+memoria de 18,48 % en la última muestra de las 01:06 UTC, registros HTTP JSON
+de los seis servicios, ocho paneles definidos y configuración de alarmas/Lambda
+coincidente. Ambas alarmas estaban en `OK`. La comprobación de tráfico por SSM
+también terminó `Success`, incluidos 404 y 401 esperados.
+
+El reporte `reports/observability.json` se generó en la copia temporal de
+CloudShell y sus resultados fueron compartidos por el usuario. La copia temporal
+se perdió al renovar el entorno; los resultados se conservan en esta guía y
+se generaron nuevamente en la copia persistente al cerrar el ensayo.
+
+En el ensayo de entrega, ambas alarmas partían de `OK` y se cambiaron
+temporalmente a `ALARM` con `SetAlarmState`. Lambda registró cuatro eventos
+`alarm_notification`: CPU `ALARM` a las 02:08:45.065 UTC y `OK` a las
+02:10:04.126; memoria `ALARM` a las 02:08:46.094 y `OK` a las 02:09:26.386,
+el 02/12/2026. Esos registros se emiten solo después de que SNS acepte `Publish`.
+El reporte compartido no incluye eventos de fallo; queda en
+`reports/alarm-delivery.json` de la copia persistente CloudShell.
+Esto demuestra entrega y vuelta a `OK` en una simulación de estados, sin probar
+el disparo por CPU/memoria elevadas ni la recepción humana.
+
+El ensayo de evaluación aplicó un plan limitado a las dos alarmas, con umbrales
+temporales del 1 %. CPU pasó a `ALARM` a las 02:38:31.708 UTC con tres muestras
+entre 11,50 % y 12,73 %; memoria, a las 02:37:41.689 con tres muestras entre
+18,57 % y 18,60 %. Los motivos de CloudWatch confirman el cruce de umbral y el
+mínimo de dos puntos. Otro plan restauró CPU a 80 % y memoria a 85 %, sin otros
+cambios. Ambas volvieron a `OK` a las 02:45:05.188 y 02:45:16.410 UTC,
+respectivamente, con tres muestras reales por debajo del umbral; la recuperación
+no se atribuyó a ausencia de datos. Lambda publicó los cuatro avisos ALARM/OK
+correspondientes y los registros compartidos muestran `error_type=null`.
+
+Estos reportes están en `reports/alarm-drill-state.json`,
+`reports/alarm-recovery-state.json` y `reports/alarm-drill-delivery.json` de la
+copia persistente. El ensayo demuestra evaluación y recuperación con sensibilidad
+temporal, sin simular métricas ni saturar el host.
+
+El cierre funcional aprobó smoke a través de SSM (comando
+`c464702d-5e99-494e-a887-a76aff6b61f4`) y un 401 esperado en Admin. El verificador
+aprobó nuevamente a las `2026-12-02T02:55:19Z`: catorce puntos por métrica,
+última muestra de CPU 11,96 % y memoria 18,93 % a las 02:53 UTC, los seis
+servicios con logs JSON y ambas alarmas en `OK` con configuración normal.
+Los tres contadores aproximados de SQS (disponibles, en vuelo y demorados)
+mostraron cero. Esto no constituye un ensayo de entrega fallida a la cola.
+
+La [captura del dashboard](evidence/observability-prod-dashboard-2026-12-02.png)
+aportada por el usuario muestra CPU/memoria, red, ambas alarmas verdes,
+procesamiento Lambda, solicitudes y p95 por servicio. Su tabla de errores filtra
+el 401 de Admin y los 404 controlados de Checkout/UI con rutas normalizadas.
+Los huecos de métricas corresponden a períodos sin datos y no se interpretan
+como consumo cero. Un [snapshot consolidado](evidence/observability-prod-validation-2026-12-02.json)
+conserva resultados y procedencia de las salidas compartidas. El usuario confirmó
+el apagado de todos los hosts y la descarga del ZIP de reportes originales
+`tero-observabilidad-evidencias-2026-12-02.zip`. La confirmación de cierre es del
+usuario; no se atribuyen nuevos timestamps ni una consulta AWS local de apagado.
+Queda integrar la activación a `main` y validar el CI/CD de ese cambio.
+El CD conserva su alcance de actualizar tarea y servicio; la primera creación
+se hizo por el flujo de infraestructura.
 
 Esta guía cubre TERO-050 a TERO-055. Su cierre requiere conservar evidencias reales;
 tener código o forzar un estado de alarma no completa todos esos criterios.
 
-## Arquitectura preparada
+## Arquitectura implementada
 
 ```mermaid
 flowchart LR
@@ -46,7 +114,8 @@ flowchart LR
     Lambda -. fallos agotados .-> Queue[SQS: eventos fallidos]
 ```
 
-El dibujo representa el código preparado, no una confirmación de despliegue.
+El dibujo representa los recursos creados y el circuito de alertas y telemetría
+comprobado, con captura del dashboard conservada en el repositorio.
 La base conserva ECS sobre una EC2 por ambiente y ocho contenedores por tarea.
 No agrega agentes, servidores de monitoreo, puertos públicos, NAT ni balanceadores.
 PostgreSQL y Redis siguen enviando sus logs nativos al mismo grupo; el formato
@@ -202,6 +271,14 @@ datos sin diagnóstico y mantiene un propósito serverless concreto de observabi
 
 ## Aplicación desde CloudShell
 
+Usar `~/tero-observabilidad` para conservar código, variables de release y
+reportes entre sesiones. El cache de providers puede ubicarse en
+`/tmp/tero-terraform-cache` mediante `TF_PLUGIN_CACHE_DIR`; se vuelve a descargar
+si CloudShell renueva su entorno. Terraform
+[reutiliza ese cache](https://developer.hashicorp.com/terraform/cli/config/config-file#provider-plugin-cache)
+durante `init`. La pérdida de una copia temporal no implica repetir `apply`:
+consultar el backend y los recursos antes de retomar las pruebas.
+
 Se necesita la cuenta `975050188085`, región `us-east-1`, sesión Academy vigente,
 backends ya configurados y el manifest/app.tfvars de la release elegida. Verificar
 primero la cuenta y el trust de `LabRole` mediante consultas de solo lectura.
@@ -238,8 +315,35 @@ inicializó los providers desde un mirror temporal. El sandbox impide abrir los
 sockets del protocolo de plugins, por lo que la validación de esquema y los
 planes con mocks requieren el runner de CI o CloudShell.
 
-Activar `enable_observability = true` en `infra/environments/prod.tfvars` como
-cambio revisable. Generar y revisar el plan con la release actual; comprobar que
+La configuración de Prod prepara `enable_observability = true` como cambio
+revisable. Para recuperar las imágenes de la release actual sin reutilizar un
+`prod.app.tfvars.json` antiguo, leer los outputs del backend y consultar la
+revisión exacta registrada allí. Se guardan solo nombres e imágenes, sin copiar
+las variables o definiciones completas de los contenedores:
+
+```bash
+mkdir -p reports release
+bash scripts/terraform.sh prod output > reports/prod-before-observability.json
+prod_commit=$(jq -er '.application.value.commit' reports/prod-before-observability.json)
+prod_revision=$(jq -er '.application.value.task_definition_arn' reports/prod-before-observability.json)
+
+aws ecs describe-task-definition --task-definition "$prod_revision" \
+  --region us-east-1 --query 'taskDefinition.containerDefinitions[].{name:name,image:image}' \
+  --output json --no-cli-pager > reports/prod-images.json
+
+jq --arg commit "$prod_commit" '{
+  commit: $commit,
+  images: (map(select(.name != "db" and .name != "redis")) |
+    map({key: (if .name == "carts" then "cart" else .name end), value: .image}) |
+    from_entries)
+}' reports/prod-images.json > release/manifest.json
+
+python3 scripts/prepare-ecs.py prod --manifest release/manifest.json --commit "$prod_commit"
+bash scripts/terraform.sh prod plan
+```
+
+El preparador valida commit, seis servicios y referencias inmutables antes de
+escribir las variables de la aplicación. Generar y revisar el plan con esa release; comprobar que
 no destruye ni reemplaza red, host, disco o servicio. `archive_file` genera el
 ZIP durante el plan, por lo que debe conservarse hasta el apply. Encender Prod
 para que cualquier actualización de tarea alcance estabilidad y aplicar el plan
@@ -293,6 +397,17 @@ tienen alcances diferentes:
    Este ensayo valida evaluación sobre datos reales con sensibilidad temporal;
    no demuestra que la aplicación soporta una carga alta.
 
+Antes de ese plan, recuperar el archivo de release si se renovó CloudShell.
+Exigir una tarea ejecutándose y muestras recientes; `rolloutState=COMPLETED`
+puede permanecer cuando el host está apagado y no hay tareas ni métricas.
+Para elegir el umbral temporal, dos muestras positivas de las tres recientes
+son suficientes; un cero también es un dato válido y no equivale a ausencia
+de telemetría. Si no hay tres muestras, esperar nuevas publicaciones de ECS.
+Conservar mediciones y umbrales elegidos en reportes separados. El valor de
+ensayo se puede pasar solo al comando de plan mediante
+`TF_VAR_observability_thresholds`, sin modificar los valores normales versionados.
+Al restaurar, generar otro plan sin esa variable temporal y comprobar 80/85.
+
 No inyectar métricas artificiales en `AWS/ECS`, ni forzar un agotamiento de memoria
 del host de Prod. Tras el ensayo, verificar configuración normal con el script,
 salud y ausencia de mensajes pendientes en la cola, conservar evidencia y apagar
@@ -341,10 +456,13 @@ y la integración con compra completa. La
 [evidencia consolidada](ci-cd-validation.md#ci-de-observabilidad-y-serverless)
 identifica alcance y artefactos; cada commit futuro debe repetir sus controles.
 El diagrama Mermaid se revisó como código, sin comprobar su renderizado.
-Estos resultados no demuestran un despliegue AWS.
+La promoción AWS de las imágenes quedó comprobada en la ejecución
+`46774385515` y el apply de CloudShell confirmó la creación de los 13 recursos
+del módulo. Las salidas compartidas demuestran telemetría y el circuito de
+evaluación, avisos y recuperación, con umbrales normales restaurados.
 
-El bloque sigue parcial hasta aplicar la infraestructura y conservar las pruebas
-reales descritas. Persisten además los límites de la solución general: sin alta
+El ensayo funcional y su cierre operativo están comprobados; queda integrar
+la activación a `main` y validar su CI/CD. Persisten además los límites de la solución general: sin alta
 disponibilidad, TLS final, backups/restauración probada ni rollback manual
 ejercitado. Esta implementación no convierte el laboratorio en una operación
 productiva continua ni valida por sí sola toda la rúbrica.

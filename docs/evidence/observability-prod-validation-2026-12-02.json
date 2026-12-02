@@ -1,0 +1,78 @@
+{
+  "evidence_source": "Snapshot consolidado de salidas AWS CloudShell y captura compartidas por el usuario; no es una consulta directa de AWS desde el entorno local.",
+  "environment": "prod",
+  "account_id": "975050188085",
+  "region": "us-east-1",
+  "release_commit": "ca8c0af34fed718cede2654d7ac1977ac65e9524",
+  "task_definition": "tero-prod:2",
+  "instance_id": "i-0d0c439d9830bbef1",
+  "data_volume_id": "vol-08b540e78e807949f",
+  "provisioning": {"added": 13, "changed": 0, "destroyed": 0},
+  "smoke": {
+    "ssm_command_id": "c464702d-5e99-494e-a887-a76aff6b61f4",
+    "result": "Smoke tests passed: UI, admin, catalog, carts, orders and checkout",
+    "admin_auth_me_expected_status": 401
+  },
+  "telemetry": {
+    "checked_at": "2026-12-02T02:55:19.261363+00:00",
+    "since": "2026-12-02T02:40:19.261363+00:00",
+    "metrics": {
+      "CPUUtilization": {
+        "datapoints": 14,
+        "latest": {"Timestamp": "2026-12-02T02:53:00+00:00", "Average": 11.955455705280654, "Unit": "Percent"}
+      },
+      "MemoryUtilization": {
+        "datapoints": 14,
+        "latest": {"Timestamp": "2026-12-02T02:53:00+00:00", "Average": 18.929312070938213, "Unit": "Percent"}
+      }
+    },
+    "http_logs_by_service": {"catalog": 1, "ui": 4, "cart": 1, "orders": 1, "checkout": 1, "admin": 1},
+    "alarm_states": {"tero-prod-cpu-high": "OK", "tero-prod-memory-high": "OK"},
+    "dashboard": "tero-prod-operations",
+    "lambda": "tero-prod-alarm-handler"
+  },
+  "drill": {
+    "method": "Umbrales temporales del 1 por ciento sobre metricas reales; no es una prueba de saturacion ni de rendimiento bajo carga.",
+    "cpu": {
+      "temporary_threshold": 1,
+      "triggered_at": "2026-12-02T02:38:31.708000+00:00",
+      "trigger_samples_percent": [12.7346432051362, 11.497110282882167, 12.524254983175025],
+      "restored_threshold": 80,
+      "recovered_at": "2026-12-02T02:45:05.188000+00:00",
+      "recovery_samples_percent": [12.0763552157868, 12.589181030789808, 11.476935328360392]
+    },
+    "memory": {
+      "temporary_threshold": 1,
+      "triggered_at": "2026-12-02T02:37:41.689000+00:00",
+      "trigger_samples_percent": [18.573607932875664, 18.57390589244851, 18.595061022120515],
+      "restored_threshold": 85,
+      "recovered_at": "2026-12-02T02:45:16.410000+00:00",
+      "recovery_samples_percent": [18.806373951182305, 18.684270118230362, 18.64535659801678]
+    },
+    "lambda_notifications": [
+      {"alarm": "tero-prod-memory-high", "state": "ALARM", "occurred_at": "2026-12-02T02:37:41.689000+00:00", "incident_id": "d0c1aa9ffad8649020ef9b5d", "error_type": null},
+      {"alarm": "tero-prod-cpu-high", "state": "ALARM", "occurred_at": "2026-12-02T02:38:31.708000+00:00", "incident_id": "b8c9d52385e1431dfc9cd144", "error_type": null},
+      {"alarm": "tero-prod-cpu-high", "state": "OK", "occurred_at": "2026-12-02T02:45:05.188000+00:00", "incident_id": "e501de708a9a14299ac2d20a", "error_type": null},
+      {"alarm": "tero-prod-memory-high", "state": "OK", "occurred_at": "2026-12-02T02:45:16.410000+00:00", "incident_id": "f85de95cffe533ed31af7ca3", "error_type": null}
+    ],
+    "notification_scope": "El handler registra alarm_notification despues de que SNS acepte Publish. No hay prueba de recepcion humana ni de entrega fallida a SQS."
+  },
+  "failure_queue_snapshot": {
+    "ApproximateNumberOfMessages": "0",
+    "ApproximateNumberOfMessagesNotVisible": "0",
+    "ApproximateNumberOfMessagesDelayed": "0"
+  },
+  "dashboard_screenshot": "observability-prod-dashboard-2026-12-02.png",
+  "controlled_errors_visible": [
+    {"service": "admin", "route": "/auth/me", "status": 401},
+    {"service": "checkout", "route": "/checkout/:customerId", "status": 404},
+    {"service": "ui", "route": "/api/checkout/*", "status": 404}
+  ],
+  "operational_close": {
+    "confirmation_source": "El usuario confirmo que todas las instancias quedaron apagadas y que descargo el ZIP; no se compartieron nuevos timestamps ni una salida JSON de apagado.",
+    "all_hosts_stopped_confirmed": true,
+    "reports_download_confirmed": true,
+    "reports_archive": "tero-observabilidad-evidencias-2026-12-02.zip"
+  },
+  "pending": ["Integrar la activacion a main y validar su CI/CD"]
+}

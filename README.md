@@ -75,14 +75,21 @@ ambientes, incluida la aprobación humana de Prod y el apagado de los hosts.
 Configuración, gates, credenciales temporales y tratamiento de fallos están en
 [CI/CD](docs/ci-cd.md), y los resultados en [validación](docs/ci-cd-validation.md).
 
-## Observabilidad preparada
+## Observabilidad en Prod
 
 Los seis servicios incorporan logs HTTP JSON sin datos sensibles. El código
 Terraform permite activar en Prod un dashboard, dos alarmas de CPU/memoria y una
 Lambda que publica avisos operativos en SNS, con registro CloudWatch y cola de
-fallos. La activación es explícita y está deshabilitada por defecto. Falta aplicar
-esta infraestructura y demostrar métricas, logs y alarmas reales en AWS; la
-release cloud comprobada es anterior a estos cambios. La
+fallos. Los 13 recursos se crearon en Prod mediante un plan Terraform revisado,
+sin modificar aplicación, red, EC2 o discos. La activación aplicada está preparada
+en la configuración de Prod para integrar a `main` antes de otra promoción.
+Se comprobaron métricas reales, logs JSON de los seis servicios y avisos Lambda/SNS.
+Las alarmas se evaluaron con umbrales temporales del 1 % y se recuperaron con
+datos reales tras restaurar 80/85. Se conserva la captura del dashboard y
+aprobaron smoke y la consulta de cola sin pendientes. El usuario confirmó la
+descarga de reportes y el apagado de los hosts; queda integrar la activación. Las
+imágenes instrumentadas ya se promovieron a Dev, Test y Prod en la
+[ejecución 46774385515](https://github.com/PablodeMelo1/Tero/actions/runs/46774385515). La
 [guía de observabilidad y serverless](docs/observability.md) explica arquitectura,
 runbooks, pruebas y límites.
 
@@ -140,9 +147,9 @@ Tero/
 
 ## Alcance pendiente
 
-La promoción ECS desde GitHub ya fue comprobada. Quedan aplicar y demostrar el
-bloque preparado de observabilidad/serverless, además de TLS/exposición final,
-backups/restauración y rollback ejercitado. Las pruebas funcionales
+La promoción ECS y la observabilidad/serverless ya fueron comprobadas en AWS.
+Queda la integración de la activación de observabilidad,
+además de TLS/exposición final, backups/restauración y rollback ejercitado. Las pruebas funcionales
 actuales son por HTTP/API; el recorrido visual de navegador y el E2E cloud de
 administración no están automatizados.
 
