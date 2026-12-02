@@ -1,4 +1,4 @@
-"""Prove that remote JSON content cannot select the report's destination."""
+"""Validate Sonar response shapes and keep remote content inside the report."""
 import contextlib
 import importlib.util
 import io
@@ -13,6 +13,54 @@ ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('sonar_gate', ROOT / 'scripts/sonar_gate.py')
 sonar_gate = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sonar_gate)
+
+
+class SonarMeasuresTests(unittest.TestCase):
+    def setUp(self):
+        self.policy = json.loads((ROOT / '.ci/policy.json').read_text())['quality']
+
+    @staticmethod
+    def measures(values):
+        return [{'metric': metric, 'periods': [{'index': 1, 'value': str(value)}]}
+                for metric, value in values.items()]
+
+    def test_issue_only_response_without_new_lines(self):
+        # Actual response from PR #30: documentation and Prod configuration.
+        sonar_gate.enforce(self.measures({'new_bugs': 0, 'new_vulnerabilities': 0}), self.policy)
+
+    def test_missing_or_failing_issue_counts_are_never_skipped(self):
+        for lines in ({}, {'new_lines': 0}):
+            for metric in ('new_bugs', 'new_vulnerabilities'):
+                with self.subTest(lines=lines, metric=metric):
+                    values = {**lines, 'new_bugs': 0, 'new_vulnerabilities': 0}
+                    values[metric] = 1
+                    with self.assertRaises(AssertionError):
+                        sonar_gate.enforce(self.measures(values), self.policy)
+                    del values[metric]
+                    with self.assertRaises(KeyError):
+                        sonar_gate.enforce(self.measures(values), self.policy)
+
+    def test_empty_and_partial_line_reports_fail(self):
+        with self.assertRaises(KeyError):
+            sonar_gate.enforce([], self.policy)
+        for metric in ('new_lines_to_cover', 'new_coverage', 'new_duplicated_lines_density'):
+            with self.subTest(metric=metric), self.assertRaises(KeyError):
+                sonar_gate.enforce(self.measures({
+                    'new_bugs': 0, 'new_vulnerabilities': 0, metric: 0,
+                }), self.policy)
+        with self.assertRaises(KeyError):
+            sonar_gate.enforce(self.measures({
+                'new_bugs': 0, 'new_vulnerabilities': 0, 'new_lines': 10,
+            }), self.policy)
+
+    def test_zero_lines_or_non_executable_new_lines_do_not_need_coverage(self):
+        for values in (
+            {'new_lines': 0, 'new_bugs': 0, 'new_vulnerabilities': 0},
+            {'new_lines': 10, 'new_lines_to_cover': 0, 'new_duplicated_lines_density': 0,
+             'new_bugs': 0, 'new_vulnerabilities': 0},
+        ):
+            with self.subTest(values=values):
+                sonar_gate.enforce(self.measures(values), self.policy)
 
 
 class SonarReportPathTests(unittest.TestCase):

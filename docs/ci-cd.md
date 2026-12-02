@@ -101,8 +101,12 @@ que dos builds independientes produzcan el mismo contenido bit a bit.
 
 Los umbrales están en `.ci/policy.json`. La cobertura nueva no es la cobertura
 total del repositorio ni la de un solo servicio; SonarCloud necesita un período
-de código nuevo válido. Métricas ausentes y errores de red no se convierten en
-aprobación. Los reportes de cobertura se normalizan antes de subirlos para que
+de código nuevo válido. Si un análisis sin líneas nuevas aplicables devuelve
+solo los contadores de bugs y vulnerabilidades, el control valida ambos y no
+exige cobertura ni duplicación. Una respuesta vacía, un contador de incidencias
+ausente o un reporte parcial de líneas siguen fallando; los errores de red
+tampoco se convierten en aprobación. El gate remoto de SonarCloud sigue siendo
+obligatorio. Los reportes de cobertura se normalizan antes de subirlos para que
 sus rutas correspondan al checkout del análisis.
 
 La compra E2E es una prueba por HTTP/API. Comprueba contenido y cálculos a través
@@ -275,9 +279,14 @@ incluidos builds, escaneos, integración y compra E2E. La ejecución de PR omiti
 publicación y despliegues; cada commit futuro debe repetir sus controles.
 
 Los locks de UI/Admin y Checkout fijan `cross-spawn` 7.1.0 mediante overrides y
-resolutions. La política de Trivy sigue bloqueando HIGH/CRITICAL en dependencias
-de desarrollo y ejecución; actualizar este paquete no excluye el hallazgo ni
-reduce la severidad exigida.
+resolutions. UI también fija `http-proxy-middleware` 3.0.11, que corrige la
+vulnerabilidad HIGH CVE-2026-140102 de manejo de conexiones Upgrade, según el
+[aviso del mantenedor](https://github.com/chimurai/http-proxy-middleware/security/advisories/GHSA-hvp5-3mrg-q5hg).
+La política de Trivy sigue bloqueando HIGH/CRITICAL en dependencias de
+desarrollo y ejecución; las actualizaciones no excluyen hallazgos ni reducen la
+severidad exigida. Las pruebas del control Sonar cubren el reporte sin líneas,
+los contadores obligatorios y el rechazo de métricas parciales; el escaneo de
+dependencias y el gate remoto se validan en cada ejecución de Actions.
 
 El módulo de [observabilidad](observability.md) tiene activación explícita en Prod,
 aplicada por CloudShell y preparada en `infra/environments/prod.tfvars` para

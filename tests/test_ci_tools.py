@@ -396,7 +396,9 @@ class ReportInputTests(unittest.TestCase):
 
     def test_sonar_branch_metrics_and_period_variants(self):
         module = load('sonar_gate')
-        measures = [{'metric': 'new_lines', 'periods': [{'value': '0'}]}, {'metric': 'unused'}]
+        measures = [{'metric': 'new_lines', 'periods': [{'value': '0'}]},
+                    {'metric': 'new_bugs', 'value': '0'},
+                    {'metric': 'new_vulnerabilities', 'value': '0'}, {'metric': 'unused'}]
         with project() as root, patch.dict(os.environ, SONAR_PROJECT_KEY='test', SONAR_TOKEN='test',
                                           PR_NUMBER='', BRANCH_NAME='feature/test'):
             with patch.object(module, 'urlopen', return_value=Response({'component': {'measures': measures}})) as opened:
