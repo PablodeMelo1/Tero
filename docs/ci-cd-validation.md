@@ -303,25 +303,115 @@ los ZIP en esta comprobación; no se atribuyen valores numéricos nuevos a sus
 reportes internos.
 
 En esa ejecución de PR, la publicación Docker Hub y los tres despliegues figuran
-`skipped`, como corresponde. La PR #28 se integró después en `main`.
-La [ejecución 46750870259](https://github.com/PablodeMelo1/Tero/actions/runs/46750870259),
-commit `b76c7b46b3ae1af988825158f7641a65e6fcf06b`, aprobó CI y la publicación.
-Su primer intento falló por `ExpiredToken`; el segundo llegó a AWS y falló en
-la comprobación estricta del servicio. El apagado de Dev terminó correctamente;
-Test y Prod quedaron omitidos. La consulta de ECS compartida por el usuario
-mostró `tero-dev:2` en `IN_PROGRESS`, sin un rollback confirmado.
+`skipped`, como corresponde. Las PR #28 y #29 se integraron después en `main`.
+La [ejecución 46774385515](https://github.com/PablodeMelo1/Tero/actions/runs/46774385515),
+commit `ca8c0af34fed718cede2654d7ac1977ac65e9524`, terminó **success** en su
+primer intento: los 23 jobs aprobaron CI, calidad, seguridad, construcción y
+escaneo de seis imágenes, integración, publicación y promoción completa.
+Esta release sustituye la evidencia fallida de `46750870259` como estado vigente
+de la promoción de las imágenes instrumentadas.
 
-Se corrigió localmente la espera para consultar hasta que la revisión alcance
-`COMPLETED`, en lugar de rechazar inmediatamente el estado `IN_PROGRESS` que
-puede dejar pasar `services-stable`. Se conserva `ecs-service.json` para
-diagnosticar errores o timeout. Las pruebas simulan tareas pendientes, una tarea
-en ejecución con rollout incompleto, finalización, fallo, revisión anterior,
-servicio inválido, timeout y credenciales vencidas. Aprobaron localmente las 26
-pruebas de `test_ecs_deployment.py`, las 25 de `test_ecs_application.py` y las 11
-de `test_pipeline.py`; `git diff --check` no detectó errores. Estas pruebas no
-usan AWS. La corrección debe pasar CI y un nuevo despliegue AWS antes de
-considerar recuperada la promoción.
+La espera corregida consulta hasta que la revisión alcance `COMPLETED`, en
+lugar de rechazar inmediatamente un estado `IN_PROGRESS` que puede dejar pasar
+`services-stable`. Los logs de Test y Prod registran la espera y luego la
+validación de la release. Los tres ambientes terminaron con `Host detenido`.
+Las pruebas locales de la corrección habían aprobado 26 casos de despliegue,
+25 de definición/preparación de aplicación y 11 de políticas de promoción;
+esta ejecución agrega evidencia real de AWS para la espera y el flujo completo.
 
-El módulo de observabilidad sigue desactivado por defecto y sus métricas,
-alarmas y Lambda aún requieren la comprobación real descrita en
+| Ambiente | Evidencia de la release instrumentada |
+| --- | --- |
+| Dev | [Job aprobado](https://github.com/PablodeMelo1/Tero/actions/runs/46774385515/job/143098632281) · [deployment-dev](https://github.com/PablodeMelo1/Tero/actions/runs/46774385515/artifacts/15554841251). Validación ECS, smoke y apagado. |
+| Test | [Job aprobado](https://github.com/PablodeMelo1/Tero/actions/runs/46774385515/job/143101372942) · [deployment-test](https://github.com/PablodeMelo1/Tero/actions/runs/46774385515/artifacts/15555172483). Validación ECS, smoke, compra E2E, DAST y apagado. |
+| Prod | [Job aprobado](https://github.com/PablodeMelo1/Tero/actions/runs/46774385515/job/143104252327) · [deployment-prod](https://github.com/PablodeMelo1/Tero/actions/runs/46774385515/artifacts/15554009260). Validación ECS, smoke y apagado. |
+
+El [artefacto release](https://github.com/PablodeMelo1/Tero/actions/runs/46774385515/artifacts/15553008479)
+vincula el commit y sus seis digests. Se consultaron los metadatos de ejecución,
+jobs y artefactos, además de los logs de publicación y de los tres despliegues.
+No se descomprimieron los ZIP ni se atribuyen resultados numéricos nuevos a sus
+reportes internos. La promoción de las imágenes no demuestra por sí sola los
+logs JSON de los seis servicios en CloudWatch ni el circuito de alarmas.
+
+El usuario compartió la aplicación del plan revisado de Prod:
+`13 added, 0 changed, 0 destroyed`. La lista previa de cambios incluía únicamente
+creaciones en `module.observability[0]`. Los outputs posteriores confirman
+dashboard, dos alarmas, Lambda, SNS y cola de fallos, conservando commit
+`ca8c0af34fed718cede2654d7ac1977ac65e9524`, revisión `tero-prod:2`, EC2 y EBS.
+Esta evidencia proviene de las salidas CloudShell compartidas; no de una
+consulta directa de AWS desde el entorno local.
+
+La activación aplicada también debe integrarse a `main` antes del próximo CD,
+para mantener el código alineado con el estado remoto.
+
+El verificador de observabilidad aprobó en CloudShell a las
+`2026-12-02T01:07:42.762129+00:00`, con ventana de quince minutos. El reporte
+compartido contiene seis puntos de CPU y seis de memoria; la última muestra,
+de las 01:06 UTC, indica 13,087852 % de CPU y 18,481062 % de memoria. Se
+encontraron registros HTTP JSON de Catalog (1), UI (4), Cart (1), Orders (1),
+Checkout (1) y Admin (1). Verificó los ocho paneles definidos, configuración
+de ambas alarmas en `OK` y Lambda activa con el rol/runtime previstos. La
+generación de tráfico por SSM terminó `Success`; incluyó respuestas 404 y 401
+controladas. El reporte se generó como `reports/observability.json` en la copia
+temporal CloudShell y se compartió en el chat; sus resultados quedan consolidados
+aquí. Esa carpeta temporal se perdió al renovar el entorno: falta generar el
+reporte actualizado en la copia persistente para exportarlo.
+
+El ensayo de entrega partió con ambas alarmas en `OK`; se utilizó
+`SetAlarmState` para pasar temporalmente a `ALARM`. El reporte
+`reports/alarm-delivery.json`, compartido por el usuario desde la copia
+persistente CloudShell, contiene cuatro avisos de Lambda:
+
+| Alarma | Aviso ALARM (UTC, 02/12/2026) | Aviso OK (UTC, 02/12/2026) |
+| --- | --- | --- |
+| CPU | 02:08:45.065 | 02:10:04.126 |
+| Memoria | 02:08:46.094 | 02:09:26.386 |
+
+Los cuatro registros tienen `event=alarm_notification`, identificadores
+individuales y `error_type=null`. El handler registra ese evento después de que
+SNS acepte la publicación, por lo que la evidencia demuestra invocación,
+validación y publicación de avisos de ambas alarmas y su vuelta a `OK`.
+No demuestra recepción humana, disparo por saturación ni envío a la cola de fallos.
+
+El ensayo de evaluación posterior aplicó un plan con solo dos modificaciones:
+CPU y memoria al 1 %. Los estados compartidos muestran cruce de umbral en tres
+de tres muestras, con un mínimo configurado de dos. La restauración también
+modificó únicamente las dos alarmas, regresando a 80 % y 85 %:
+
+| Alarma | ALARM por evaluación (UTC, 02/12/2026) | Recuperación OK (UTC, 02/12/2026) | Muestras ALARM / recuperación |
+| --- | --- | --- | --- |
+| CPU | 02:38:31.708 | 02:45:05.188 | 11,50–12,73 % sobre 1 % / 11,48–12,59 % bajo 80 %. |
+| Memoria | 02:37:41.689 | 02:45:16.410 | 18,57–18,60 % sobre 1 % / 18,65–18,81 % bajo 85 %. |
+
+Los cuatro avisos Lambda coinciden con esos timestamps y muestran
+`event=alarm_notification`, `error_type=null` e identificadores diferentes.
+Esto confirma publicación aceptada por SNS tanto al disparar como al recuperar.
+Los motivos de recuperación incluyen puntos reales por debajo del umbral;
+no son estados `OK` causados por ausencia de métricas. Se conservan en
+`reports/alarm-drill-state.json`, `reports/alarm-recovery-state.json` y
+`reports/alarm-drill-delivery.json`, según las salidas compartidas por el usuario.
+
+La prueba valida evaluación sobre métricas reales con sensibilidad temporal,
+sin demostrar saturación a los umbrales normales ni rendimiento bajo carga.
+El cierre funcional también aprobó smoke por SSM, comando
+`c464702d-5e99-494e-a887-a76aff6b61f4`, y el 401 esperado de Admin.
+El reporte actualizado de `2026-12-02T02:55:19.261363+00:00`, ya generado en la
+copia persistente, confirma catorce puntos de CPU y catorce de memoria.
+La última muestra, a las 02:53 UTC, es 11,955456 % y 18,929312 %, respectivamente.
+Repite los seis servicios con logs JSON y ambas alarmas en `OK`, con los
+umbrales normales verificados. SQS devolvió cero en los tres contadores
+aproximados: mensajes disponibles, en vuelo y demorados.
+
+Se conserva la [captura de Prod](evidence/observability-prod-dashboard-2026-12-02.png)
+compartida por el usuario. Muestra recursos, alarmas, Lambda, solicitudes, p95
+y la tabla filtrada de errores/rechazos, incluidos Admin 401 y Checkout/UI 404.
+El [snapshot consolidado](evidence/observability-prod-validation-2026-12-02.json)
+preserva las cifras, estados y procedencia; no sustituye a los reportes originales
+del cliente. La evidencia es de las salidas y captura compartidas, sin consultas
+AWS directas desde el entorno local.
+
+El usuario confirmó que todos los hosts quedaron apagados y que descargó
+`tero-observabilidad-evidencias-2026-12-02.zip`, cerrando la sesión de ensayo.
+No se compartió una nueva salida JSON ni timestamps del apagado; la procedencia
+de esa comprobación es la confirmación del usuario. Queda integrar la activación
+a `main` y validar el CI/CD de ese cambio, según
 [la guía operativa](observability.md#comprobación-en-prod-y-evidencia).

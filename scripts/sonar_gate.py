@@ -15,14 +15,20 @@ def enforce(measures, policy):
             value = measure['periods'][0].get('value')
         if value is not None:
             values[measure['metric']] = float(value)
+    assert values['new_bugs'] <= policy['maximum_new_bugs'], 'New bugs detected'
+    assert values['new_vulnerabilities'] <= policy['maximum_new_vulnerabilities'], 'New vulnerabilities detected'
+    # Analyses without applicable new lines can return only issue measures.
+    # Accept that shape only after checking both issue counts; a partially
+    # populated line report must still provide every applicable metric.
+    line_metrics = {'new_lines', 'new_lines_to_cover', 'new_coverage', 'new_duplicated_lines_density'}
+    if line_metrics.isdisjoint(measure['metric'] for measure in measures):
+        return
     new_lines = values['new_lines']
     if new_lines == 0:
         return
     if values['new_lines_to_cover'] > 0:
         assert values['new_coverage'] >= policy['minimum_new_coverage'], 'New-code coverage below threshold'
     assert values['new_duplicated_lines_density'] <= policy['maximum_new_duplication'], 'New-code duplication above threshold'
-    assert values['new_bugs'] <= policy['maximum_new_bugs'], 'New bugs detected'
-    assert values['new_vulnerabilities'] <= policy['maximum_new_vulnerabilities'], 'New vulnerabilities detected'
 
 
 def main():

@@ -12,8 +12,10 @@ y ya está integrada en `main`. Los controles de código, infraestructura,
 imágenes e integración aprobaron en Actions y la publicación en Docker Hub está
 comprobada. La primera promoción real por Dev → Test → Prod se completó con éxito,
 incluida la aprobación humana de Prod y el apagado de cada EC2 al finalizar.
-La release comprobada es `5c1348ad7815488041efd109064aeb505dcad4e6`, en la
-[ejecución 46563935070](https://github.com/PablodeMelo1/Tero/actions/runs/46563935070).
+La última release comprobada es `ca8c0af34fed718cede2654d7ac1977ac65e9524`, en la
+[ejecución 46774385515](https://github.com/PablodeMelo1/Tero/actions/runs/46774385515).
+Incluye las imágenes instrumentadas y la corrección que espera el rollout
+`COMPLETED`; los logs confirman validación y apagado en los tres ambientes.
 El funcionamiento se explica en [ECS](ecs.md); los resultados y sus límites
 se respaldan en [validación](ci-cd-validation.md).
 
@@ -99,8 +101,12 @@ que dos builds independientes produzcan el mismo contenido bit a bit.
 
 Los umbrales están en `.ci/policy.json`. La cobertura nueva no es la cobertura
 total del repositorio ni la de un solo servicio; SonarCloud necesita un período
-de código nuevo válido. Métricas ausentes y errores de red no se convierten en
-aprobación. Los reportes de cobertura se normalizan antes de subirlos para que
+de código nuevo válido. Si un análisis sin líneas nuevas aplicables devuelve
+solo los contadores de bugs y vulnerabilidades, el control valida ambos y no
+exige cobertura ni duplicación. Una respuesta vacía, un contador de incidencias
+ausente o un reporte parcial de líneas siguen fallando; los errores de red
+tampoco se convierten en aprobación. El gate remoto de SonarCloud sigue siendo
+obligatorio. Los reportes de cobertura se normalizan antes de subirlos para que
 sus rutas correspondan al checkout del análisis.
 
 La compra E2E es una prueba por HTTP/API. Comprueba contenido y cálculos a través
@@ -273,11 +279,29 @@ incluidos builds, escaneos, integración y compra E2E. La ejecución de PR omiti
 publicación y despliegues; cada commit futuro debe repetir sus controles.
 
 Los locks de UI/Admin y Checkout fijan `cross-spawn` 7.1.0 mediante overrides y
-resolutions. La política de Trivy sigue bloqueando HIGH/CRITICAL en dependencias
-de desarrollo y ejecución; actualizar este paquete no excluye el hallazgo ni
-reduce la severidad exigida.
+resolutions. UI también fija `http-proxy-middleware` 3.0.11, que corrige la
+vulnerabilidad HIGH CVE-2026-140102 de manejo de conexiones Upgrade, según el
+[aviso del mantenedor](https://github.com/chimurai/http-proxy-middleware/security/advisories/GHSA-hvp5-3mrg-q5hg).
+La política de Trivy sigue bloqueando HIGH/CRITICAL en dependencias de
+desarrollo y ejecución; las actualizaciones no excluyen hallazgos ni reducen la
+severidad exigida. Las pruebas del control Sonar cubren el reporte sin líneas,
+los contadores obligatorios y el rechazo de métricas parciales; el escaneo de
+dependencias y el gate remoto se validan en cada ejecución de Actions.
 
-El módulo de [observabilidad](observability.md) permanece desactivado por defecto.
+Las imágenes finales de UI, Admin, Checkout y Cart exigen `libcrypto3` y
+`libssl3` >=3.5.10-r0 desde los repositorios de Alpine 3.23 para corregir los
+hallazgos HIGH CVE-2026-107494 y CVE-2026-124709 de sus bases fijadas por digest.
+La versión está disponible en los paquetes oficiales
+[libcrypto3](https://pkgs.alpinelinux.org/package/v3.23/main/x86_64/libcrypto3) y
+[libssl3](https://pkgs.alpinelinux.org/package/v3.23/main/x86_64/libssl3).
+Cart conserva además su mínimo de Kerberos. Si el repositorio no ofrece las
+versiones exigidas, la construcción falla; no se silencian los hallazgos.
+El parche queda preparado en los Dockerfiles: su construcción, escaneo de
+seguridad e integración deben aprobarse en Actions antes de promover la release.
+
+El módulo de [observabilidad](observability.md) tiene activación explícita en Prod,
+aplicada por CloudShell y preparada en `infra/environments/prod.tfvars` para
+integrar a `main` antes de otra promoción.
 Su primera creación y las actualizaciones de Lambda, dashboard o alarmas se
 aplican mediante un plan de infraestructura revisado. El CD mantiene su política
 de actualizar únicamente tarea y servicio: rechaza esos cambios ajenos a una

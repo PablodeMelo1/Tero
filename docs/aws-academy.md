@@ -205,6 +205,18 @@ Si la denegación persiste en una consola renovada, corresponde revisar el estad
 del laboratorio con el docente/soporte. Eliminar políticas, resetear el laboratorio
 o desactivar el lock Terraform no resuelve de forma segura este problema.
 
+Para la operación de observabilidad, conservar código, configuración local y
+reportes en `~/tero-observabilidad`. La copia anterior bajo `/tmp` se perdió al
+renovar CloudShell; esa pérdida de archivos locales no exige recrear recursos.
+Reinicializar el backend S3 y consultar sus outputs permite recuperar su identidad.
+Los providers grandes pueden descargarse en `/tmp/tero-terraform-cache` mediante
+`TF_PLUGIN_CACHE_DIR`, manteniendo el código y las evidencias en el directorio
+personal. Tras cada renovación, recrear ese cache y ejecutar `init` cuando sea
+necesario. Consultar también las EC2: Academy puede volver a encender los tres
+hosts. Durante el ensayo de observabilidad conservar solo Prod encendido.
+Antes de cualquier nuevo plan, recuperar la release vigente y mantener
+`enable_observability=true`, ya aplicado en el estado de Prod.
+
 Para cambios de infraestructura se genera un plan nuevo, se revisa y se aplica
 el archivo guardado. Es necesario conservar el archivo local de release del
 ambiente para que Terraform siga describiendo su aplicación existente:
@@ -230,10 +242,12 @@ pendientes. Las excepciones de logs y filesystem de contenedores se explican en
 excepciones; no reemplaza los controles operativos que siguen pendientes.
 
 No se incorporaron Fargate, EKS, NAT Gateway, ALB, Elastic IP ni Auto Scaling.
-La [observabilidad y automatización serverless](observability.md) tienen código
-preparado y activación explícita en Prod, todavía sin aplicar ni demostrar en
-AWS. Se reutiliza `LabRole` para Lambda y no se crean roles ni CMK propios;
-trust y permisos adicionales deben verificarse con Academy. Backups y
+La [observabilidad y automatización serverless](observability.md) se aplicaron
+en Prod: 13 recursos, métricas y logs reales, dashboard capturado y avisos
+ALARM/OK comprobados mediante Lambda/SNS. Los umbrales normales 80/85 quedaron
+restaurados tras el ensayo. Se reutilizó `LabRole`, con creación de Lambda y
+publicación SNS verificadas, sin crear roles ni CMK propios. La entrega fallida
+a SQS no se ensayó; sus contadores finales mostraron cero. Backups y
 restauración probada y TLS/exposición final conservan sus pendientes. La promoción
 desde Actions ya fue comprobada; las ejecuciones futuras requieren una sesión
 Academy activa y sus credenciales vigentes.
