@@ -20,7 +20,7 @@ necesarias para mantenerlo, sin depender de una crónica del trabajo.
 | Objetivo | Resultado disponible |
 | --- | --- |
 | Containerización | Seis imágenes optimizadas y referencias inmutables publicadas para la release validada. |
-| Seguridad local | Compose exige credenciales externas; DB/Redis sin puertos publicados y UI/Admin solo en loopback. Admin rechaza secretos ausentes. Validación de configuración aprobada; integración completa pendiente del runner con Docker. |
+| Seguridad local | Compose exige credenciales externas; DB/Redis sin puertos publicados y UI/Admin solo en loopback. Admin rechaza secretos ausentes. Suites y calidad aprobadas en PR #31; corrección BusyBox preparada tras bloqueo de imágenes, con reescaneo e integración pendientes. |
 | Infraestructura | Tres ambientes AWS con redes, clústeres, hosts, secretos, discos y estados propios. |
 | Aplicación en AWS | Ocho contenedores sanos, cinco rutas HTTP, compra y conservación de una orden tras apagar/encender en cada ambiente. |
 | Operación económica | Los tres jobs de despliegue confirmaron el apagado de sus EC2 al terminar; se conservan discos y datos. |
