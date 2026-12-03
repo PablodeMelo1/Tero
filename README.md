@@ -95,9 +95,22 @@ runbooks, pruebas y límites.
 
 ## Desarrollo local
 
-Se requiere Docker 24+ y Docker Compose v2.20+. Desde la raíz del proyecto:
+Se requiere Docker 24+ y Docker Compose v2.20+. Desde la raíz del proyecto,
+copiar la plantilla local:
 
 ```bash
+cp .env.example .env
+chmod 600 .env
+```
+
+Editar `.env` y completar `DB_PASSWORD`, `ADMIN_PASSWORD` y `ADMIN_JWT_SECRET`
+con tres valores aleatorios diferentes de al menos 32 bytes, generados con un
+gestor de contraseñas. `ADMIN_USERNAME` define el usuario del panel. La plantilla
+deja los secretos vacíos y `.env` está excluido de Git; cada desarrollador usa sus
+propios valores, sin reutilizar los de AWS. Después validar y arrancar:
+
+```bash
+docker compose config --quiet
 docker compose up --build
 ```
 
@@ -106,11 +119,21 @@ docker compose up --build
 | Tienda | http://localhost:8080 |
 | Admin | http://localhost:8081 |
 
-`docker-compose.yml` conserva la configuración original de desarrollo, incluidos
-puertos de datos publicados y credenciales de ejemplo. La configuración cloud
-utiliza secretos de Parameter Store y no abre esos puertos. Las opciones locales
-no describen la seguridad aplicada a Dev/Test/Prod en AWS; su revisión forma parte
-del cierre de los requisitos de seguridad de la entrega.
+`docker-compose.yml` exige las variables de credenciales sin valores de respaldo:
+una variable ausente o vacía bloquea la configuración. PostgreSQL y Redis no
+publican puertos del host; los servicios se conectan por la red Compose. Solo
+UI/Admin publican 8080/8081, ligados a `127.0.0.1`. Admin también rechaza
+contraseñas y secreto JWT ausentes o en blanco al arrancar fuera de Compose.
+
+Cambiar `DB_PASSWORD` en `.env` no rota la contraseña de un PostgreSQL ya
+inicializado en `db-data`: si se reutiliza ese volumen, mantener su contraseña
+actual hasta realizar una rotación coordinada de DB y consumidores. Este cambio
+conserva el volumen y no borra ni reinicializa datos. Los secretos locales siguen
+siendo visibles para quien administra Docker; `.env` no es un gestor de secretos.
+
+En AWS se mantiene la inyección mediante Parameter Store. La explicación,
+validaciones y límites de esta corrección están en
+[validación de seguridad local](docs/ci-cd-validation.md#seguridad-de-la-configuración-local).
 
 `deploy/compose.yml` es la configuración parametrizada usada por la integración
 CI y por las herramientas Compose anteriores. El workflow de despliegue actual
@@ -141,7 +164,8 @@ Tero/
 ├── tests/                  # Pruebas de políticas y automatización
 ├── deploy/                 # Compose parametrizado para integración y flujo anterior
 ├── docs/                   # Arquitectura, operación y evidencia consolidada
-├── docker-compose.yml      # Desarrollo local original
+├── docker-compose.yml      # Desarrollo local con credenciales externas y datos sin puertos publicados
+├── .env.example            # Plantilla sin secretos para preparar el .env privado
 └── init-db.sql             # Inicialización de bases y permisos
 ```
 

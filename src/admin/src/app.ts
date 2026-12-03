@@ -11,13 +11,21 @@ app.use(auditRequest);
 app.use(express.json());
 app.use(cookieParser());
 
-const JWT_SECRET   = process.env.ADMIN_JWT_SECRET   || 'change-me-in-production';
+function requiredEnvironment(name: string): string {
+  const value = process.env[name];
+  if (!value?.trim()) {
+    throw new Error(`Missing required environment variable: ${name}`);
+  }
+  return value;
+}
+
+const JWT_SECRET   = requiredEnvironment('ADMIN_JWT_SECRET');
 const ADMIN_USER   = process.env.ADMIN_USERNAME      || 'admin';
-const ADMIN_PASS   = process.env.ADMIN_PASSWORD      || 'admin';
+const ADMIN_PASS   = requiredEnvironment('ADMIN_PASSWORD');
 const DB_HOST      = process.env.DB_HOST             || 'db';
 const DB_PORT      = parseInt(process.env.DB_PORT    || '5432');
 const DB_USER      = process.env.DB_USER             || 'retail_user';
-const DB_PASS      = process.env.DB_PASSWORD         || 'retailpassword';
+const DB_PASS      = requiredEnvironment('DB_PASSWORD');
 
 const catalogDb = new Pool({ host: DB_HOST, port: DB_PORT, database: 'catalogdb', user: DB_USER, password: DB_PASS });
 const ordersDb  = new Pool({ host: DB_HOST, port: DB_PORT, database: 'orders',    user: DB_USER, password: DB_PASS });

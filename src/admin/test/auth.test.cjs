@@ -4,6 +4,7 @@ const crypto = require('node:crypto');
 process.env.ADMIN_USERNAME = 'ci-admin';
 process.env.ADMIN_PASSWORD = crypto.randomBytes(24).toString('hex');
 process.env.ADMIN_JWT_SECRET = crypto.randomBytes(32).toString('hex');
+process.env.DB_PASSWORD = crypto.randomBytes(24).toString('hex');
 const { app } = require('../dist/app');
 let server, base;
 before(async () => {
