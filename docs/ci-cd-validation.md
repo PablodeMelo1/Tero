@@ -20,6 +20,75 @@ futura ni sobre checks remotos todavía no ejecutados.
 La arquitectura y sus decisiones están en [AWS Academy](aws-academy.md) y
 [ECS](ecs.md); los gates y la operación del pipeline están en [CI/CD](ci-cd.md).
 
+## Seguridad de la configuración local
+
+`docker-compose.yml` recibe `DB_PASSWORD`, `ADMIN_USERNAME`, `ADMIN_PASSWORD` y
+`ADMIN_JWT_SECRET` mediante interpolación obligatoria `${VARIABLE:?mensaje}`.
+No conserva contraseñas ni secreto JWT predeterminados. La contraseña de DB se
+comparte por inyección con PostgreSQL, Catalog, Carts, Orders y Admin; el panel
+recibe su contraseña y clave de firma por separado. `.env.example` y los tres
+ejemplos de `deploy/` dejan los secretos vacíos, por lo que copiar una plantilla
+sin completarla no permite arrancar con una credencial compartida.
+
+Las variables pueden provenir de `.env` privado o del entorno, como explica
+[Docker Compose](https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/).
+El archivo `.env` está excluido de Git, no se copia a las imágenes y debe tener
+permisos restringidos. Esta configuración inyecta valores en el entorno de los
+contenedores; no impide que el administrador de Docker los inspeccione. En
+AWS se conserva el mecanismo de Parameter Store, sin rotación ni cambio de
+infraestructura por esta corrección local.
+
+PostgreSQL y Redis se alcanzan por nombre desde la red Compose, sin `ports` del
+host. Los únicos puertos publicados son UI 8080 y Admin 8081, ligados a
+`127.0.0.1`. Se conserva `db-data` y el SQL de inicialización se monta en solo
+lectura. Una contraseña distinta en `.env` no modifica el usuario guardado en
+una DB inicializada: conservar el valor correspondiente al volumen o efectuar
+una rotación coordinada, sin borrar datos como parte de esta corrección.
+
+Admin también exige `DB_PASSWORD`, `ADMIN_PASSWORD` y `ADMIN_JWT_SECRET` al cargar
+la aplicación. Rechaza ausencia, cadena vacía o solo espacios antes de escuchar
+HTTP, e informa el nombre de la variable faltante sin imprimir los valores.
+Las pruebas de autenticación reciben credenciales aleatorias propias.
+
+| Comprobación local del 02/12/2026 | Resultado y alcance |
+| --- | --- |
+| `tests/test_local_compose.py` | Cuatro pruebas aprobadas con el parser real de Docker Compose 5.8.1, sin daemon. Cubren variables obligatorias, plantilla vacía, inyección y puertos limitados a loopback. |
+| Compilación Admin | `npm run build` aprobado. |
+| Configuración y observabilidad Admin | `node --test test/config.test.cjs test/observability.test.cjs` aprobado. Se verifica rechazo de cada secreto ausente/vacío/en blanco y carga con valores externos, sin conectar a DB ni abrir HTTP. |
+| Suite Python de automatización | 141 pruebas ejecutadas: 140 aprobadas y una con `PermissionError` al abrir un socket en `test_deploy.py`. Las operaciones AWS de esas pruebas son simuladas. |
+| Suite completa Admin | `npm test` no completa autenticación: `listen EPERM` al intentar abrir `127.0.0.1` en el sandbox. Las pruebas se conservan para CI, sin omitirlas ni cambiar sus aserciones. |
+| Integración de contenedores | Pendiente: el entorno no tiene acceso al daemon Docker. No se atribuye una compra o un login real a la validación del modelo Compose. |
+
+La PR [#31](https://github.com/PablodeMelo1/Tero/pull/31), commit `cb45d0a`,
+agregó comprobación remota en la
+[ejecución 47018466094](https://github.com/PablodeMelo1/Tero/actions/runs/47018466094):
+**9 pruebas Admin**, **141 pruebas Python de automatización** y **4 pruebas
+Cart** aprobadas, además de las suites UI/Checkout/Catalog/Orders. También
+aprobaron SonarCloud y la política de calidad, SAST, secretos, dependencias,
+Checkov y Terraform. Las restricciones locales de sockets no se reprodujeron
+en esas suites del runner.
+
+El escaneo de imágenes bloqueó UI, Admin, Checkout y Cart por
+`CVE-2026-140044` en `busybox`, `busybox-binsh` y `ssl_client`: instalados
+`1.37.0-r30`, corregidos en `1.37.0-r31`. Son tres registros del mismo CVE por
+imagen, no tres vulnerabilidades distintas. Catalog y Orders aprobaron su
+escaneo. El gate final falló e integración, publicación y despliegues quedaron
+omitidos; esa ejecución no acredita una compra E2E de esta corrección.
+
+Los cuatro Dockerfiles Alpine ahora exigen los tres paquetes con mínimo
+`1.37.0-r31`, conservando los mínimos de OpenSSL y Kerberos donde corresponden.
+La [versión publicada por Alpine](https://pkgs.alpinelinux.org/package/v3.23/main/x86_64/busybox)
+confirma que ese paquete existe en la rama usada. No se cambian digests base,
+dependencias de aplicación ni política HIGH/CRITICAL y no se añade una
+excepción al escáner. La nueva capa debe reconstruirse y volver a pasar Trivy
+e integración en CI; el entorno local sigue sin acceso al daemon Docker.
+
+No se comprobó rotación de credenciales anteriores. La corrección retira los
+valores del árbol de trabajo vigente; no elimina su presencia histórica en Git.
+Las credenciales que hayan sido reales requieren revisión y rotación
+independiente. La corrección de imágenes, el gate completo y la integración
+siguen pendientes de una nueva ejecución antes de fusionar.
+
 ## Release y recursos comprobados
 
 La release común del despliegue manual es
