@@ -7,13 +7,14 @@ dos alarmas de recursos y una Lambda que transforma sus cambios de estado en
 avisos operativos. Los recursos nuevos están definidos en el módulo Terraform
 `observability`, con activación explícita mediante `enable_observability=true`.
 El valor predeterminado es `false`: incorporar este código no crea recursos por sí
-solo. La activación de Prod se aplicó desde CloudShell y está preparada en
-`infra/environments/prod.tfvars` para integrarla a `main` antes de otra promoción.
+solo. La activación de Prod se aplicó inicialmente desde CloudShell y quedó
+integrada en `main` mediante la PR #30 (`c41c352`), con
+`enable_observability=true` en `infra/environments/prod.tfvars`.
 Dev y Test reciben la instrumentación de aplicación al promover las imágenes;
 dashboard, alarmas, Lambda, SNS y cola de fallos se reservan para Prod.
 
 **Recursos, telemetría, evaluación de alarmas y avisos comprobados en Prod;
-ensayo cerrado e integración a main pendiente.** Las imágenes instrumentadas se promovieron
+ensayo cerrado y activación integrada en main.** Las imágenes instrumentadas se promovieron
 a los tres ambientes. La
 [ejecución 46774385515](https://github.com/PablodeMelo1/Tero/actions/runs/46774385515)
 aprobó los 23 jobs en su primer intento, sobre
@@ -90,7 +91,13 @@ conserva resultados y procedencia de las salidas compartidas. El usuario confirm
 el apagado de todos los hosts y la descarga del ZIP de reportes originales
 `tero-observabilidad-evidencias-2026-12-02.zip`. La confirmación de cierre es del
 usuario; no se atribuyen nuevos timestamps ni una consulta AWS local de apagado.
-Queda integrar la activación a `main` y validar el CI/CD de ese cambio.
+La promoción posterior de `c41c352` aprobó en los tres ambientes. La última
+release comprobada es `6029368`, run `47021649681`, intento 2, con revisión `:4`,
+ocho contenedores sanos, pruebas y apagado por ambiente. El
+[snapshot de promoción](evidence/release-validation-2026-12-03.json)
+conserva los reportes verificados: los planes modificaron solo tarea y servicio
+ECS, conservando los recursos de observabilidad. Estas promociones no repitieron
+el ensayo de alarmas descrito aquí para `ca8c0af`.
 El CD conserva su alcance de actualizar tarea y servicio; la primera creación
 se hizo por el flujo de infraestructura.
 
@@ -461,8 +468,10 @@ La promoción AWS de las imágenes quedó comprobada en la ejecución
 del módulo. Las salidas compartidas demuestran telemetría y el circuito de
 evaluación, avisos y recuperación, con umbrales normales restaurados.
 
-El ensayo funcional y su cierre operativo están comprobados; queda integrar
-la activación a `main` y validar su CI/CD. Persisten además los límites de la solución general: sin alta
-disponibilidad, TLS final, backups/restauración probada ni rollback manual
-ejercitado. Esta implementación no convierte el laboratorio en una operación
+El ensayo funcional y su cierre operativo están comprobados, con activación
+integrada y promociones posteriores aprobadas. Persisten los límites generales:
+sin alta disponibilidad, TLS final ni backups/restauración probada. El rollback
+manual de Test sí se ensayó en revisión y salud; su compra/smoke y comprobación
+de drift siguen pendientes, como explica [ECS](ecs.md#recuperación-y-límites).
+Esta implementación no convierte el laboratorio en una operación
 productiva continua ni valida por sí sola toda la rúbrica.

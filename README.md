@@ -66,7 +66,7 @@ con interrupción; no se presenta como una arquitectura de alta disponibilidad.
 
 GitHub Actions ejecuta build, pruebas, SonarCloud, Semgrep, Gitleaks, Checkov y
 Trivy antes de publicar. Los mismos digests se promueven por **Dev → Test → Prod**,
-con aprobación humana de Prod. La configuración del CD está adaptada localmente
+con aprobación humana de Prod. La configuración del CD está integrada en `main`
 a Terraform/ECS, pruebas por túneles SSM e intento de apagado al finalizar.
 Test agrega una compra E2E y ZAP sobre UI y Admin.
 
@@ -81,15 +81,17 @@ Los seis servicios incorporan logs HTTP JSON sin datos sensibles. El código
 Terraform permite activar en Prod un dashboard, dos alarmas de CPU/memoria y una
 Lambda que publica avisos operativos en SNS, con registro CloudWatch y cola de
 fallos. Los 13 recursos se crearon en Prod mediante un plan Terraform revisado,
-sin modificar aplicación, red, EC2 o discos. La activación aplicada está preparada
-en la configuración de Prod para integrar a `main` antes de otra promoción.
+sin modificar aplicación, red, EC2 o discos. Su activación quedó integrada en
+`main` mediante la PR #30 (`c41c352`) y la promoción posterior fue validada.
 Se comprobaron métricas reales, logs JSON de los seis servicios y avisos Lambda/SNS.
 Las alarmas se evaluaron con umbrales temporales del 1 % y se recuperaron con
 datos reales tras restaurar 80/85. Se conserva la captura del dashboard y
 aprobaron smoke y la consulta de cola sin pendientes. El usuario confirmó la
-descarga de reportes y el apagado de los hosts; queda integrar la activación. Las
-imágenes instrumentadas ya se promovieron a Dev, Test y Prod en la
-[ejecución 46774385515](https://github.com/PablodeMelo1/Tero/actions/runs/46774385515). La
+descarga de reportes y el apagado de los hosts. La última release comprobada,
+`6029368`, se promovió a Dev, Test y Prod en la
+[ejecución 47021649681, intento 2](https://github.com/PablodeMelo1/Tero/actions/runs/47021649681/attempts/2),
+con revisión `:4`, ocho contenedores sanos y apagado por ambiente. Esa promoción
+no repitió el ensayo de alarmas de la release anterior. La
 [guía de observabilidad y serverless](docs/observability.md) explica arquitectura,
 runbooks, pruebas y límites.
 
@@ -151,6 +153,38 @@ docker compose down
 volúmenes. Agregar `-v` elimina los datos de esos volúmenes y no forma parte de
 la operación de los ambientes AWS.
 
+### Comprobar el arranque local seguro
+
+Para probar las instrucciones con datos separados de un proyecto Compose
+existente, usar el nombre `tero-local-validacion` y el `.env` privado preparado
+antes. Este proyecto conserva su propio volumen `tero-local-validacion_db-data`;
+requiere que los puertos locales 8080 y 8081 estén disponibles.
+
+```bash
+docker compose -p tero-local-validacion config --quiet
+docker compose -p tero-local-validacion up --build -d --wait --wait-timeout 240
+docker compose -p tero-local-validacion ps
+python3 scripts/smoke.py http://127.0.0.1:8080 http://127.0.0.1:8081
+python3 scripts/e2e.py http://127.0.0.1:8080
+```
+
+Se esperan ocho contenedores en ejecución, saludables cuando tienen healthcheck,
+smoke aprobado y una orden persistida por la compra E2E. El E2E usa un cliente
+sintético, elimina su carrito al finalizar y conserva la orden en esta DB local.
+También se puede comprobar la tienda en el navegador y entrar a Admin con
+`ADMIN_USERNAME` y `ADMIN_PASSWORD` del `.env` privado; los scripts anteriores
+no prueban el login ni las pantallas de gestión del panel.
+
+Después de validar, detener este mismo proyecto conservando los datos:
+
+```bash
+docker compose -p tero-local-validacion down
+```
+
+`config --quiet` comprueba el modelo sin imprimir los secretos interpolados.
+Para completar el arranque se necesita acceso al daemon Docker: que funcione
+el parser o que exista el cliente no demuestra ejecución de contenedores.
+
 ## Estructura relevante
 
 ```text
@@ -171,11 +205,20 @@ Tero/
 
 ## Alcance pendiente
 
-La promoción ECS y la observabilidad/serverless ya fueron comprobadas en AWS.
-Queda la integración de la activación de observabilidad,
-además de TLS/exposición final, backups/restauración y rollback ejercitado. Las pruebas funcionales
-actuales son por HTTP/API; el recorrido visual de navegador y el E2E cloud de
-administración no están automatizados.
+La promoción ECS y la observabilidad/serverless ya fueron comprobadas en AWS,
+con la activación de Prod integrada en `main`. El rollback manual Test
+`:3 → :2 → :3` comprobó cambio de revisión, salud y restauración; no incluyó
+compra/smoke ni comprobación final de drift. TLS/exposición final,
+backups/restauración y persistencia independiente de Redis conservan sus límites.
+El arranque local seguro, smoke, compra persistida y acceso/consulta/logout de
+Admin se comprobaron desde la terminal y navegador del usuario; este confirmó
+la detención del proyecto conservando el volumen. El CRUD completo de Admin y
+su E2E cloud no se consideran probados por ese recorrido.
+
+`main` exige PR y el check de CI mediante un ruleset activo. Las aprobaciones
+requeridas son cero provisionalmente por trabajo individual; queda aclarar con
+el docente cómo acreditar revisión ajena. La auditoría integral de la letra,
+documentación final, paquete y defensa siguen abiertos.
 
 La [guía de evidencia](docs/ci-cd-validation.md) identifica qué está demostrado,
 sus límites y qué falta comprobar. Las fuentes y herramientas de apoyo están

@@ -1,0 +1,388 @@
+{
+  "verifiedAtUtc": "2026-12-03 03:20:28 UTC",
+  "repository": "PablodeMelo1/Tero",
+  "commit": "60293687289c4f2a0607a909af00feb72df5d0d8",
+  "runUrl": "https://github.com/PablodeMelo1/Tero/actions/runs/47021649681/attempts/2",
+  "runId": 47021649681,
+  "attempt": 2,
+  "conclusion": "success",
+  "jobs": {
+    "total": 23,
+    "succeeded": 23
+  },
+  "approvals": [
+    {
+      "state": "approved",
+      "user": "PablodeMelo1",
+      "environments": [
+        "prod"
+      ]
+    }
+  ],
+  "artifacts": [
+    {
+      "id": 15679181954,
+      "name": "release",
+      "digest": "sha256:a5ef60825436ace30f1448cf1c9b4830530af6d4d079606a0541a0daf4033bf6",
+      "createdAt": "2026-12-03T02:46:31Z",
+      "url": "https://github.com/PablodeMelo1/Tero/actions/runs/47021649681/artifacts/15679181954"
+    },
+    {
+      "id": 15679274660,
+      "name": "deployment-dev",
+      "digest": "sha256:b76c0306b780e1efe45ac653b22a7428602a778427726d70672b0f73b9f490fe",
+      "createdAt": "2026-12-03T02:59:46Z",
+      "url": "https://github.com/PablodeMelo1/Tero/actions/runs/47021649681/artifacts/15679274660"
+    },
+    {
+      "id": 15679884019,
+      "name": "deployment-test",
+      "digest": "sha256:d32a28f87fa9fdd8bb18269db4cbc5f6669961e55c2ce775bd05cf90da181ab8",
+      "createdAt": "2026-12-03T03:08:52Z",
+      "url": "https://github.com/PablodeMelo1/Tero/actions/runs/47021649681/artifacts/15679884019"
+    },
+    {
+      "id": 15682090411,
+      "name": "deployment-prod",
+      "digest": "sha256:b6591fff6e8259181947dfda5b5bc7c023a5ae56250745d8356ddf1a284253cc",
+      "createdAt": "2026-12-03T03:18:39Z",
+      "url": "https://github.com/PablodeMelo1/Tero/actions/runs/47021649681/artifacts/15682090411"
+    }
+  ],
+  "release": {
+    "commit": "60293687289c4f2a0607a909af00feb72df5d0d8",
+    "images": {
+      "admin": "docker.io/pablodmelo/tero-admin@sha256:05ae1aa3f7ef40f56d1b05650751afd37ce7a9918340c89cfd7c6f605a305d26",
+      "catalog": "docker.io/pablodmelo/tero-catalog@sha256:bed8dceac2471dabc751e91b29b7e0b9059a606c204d88319df93abc838577b2",
+      "cart": "docker.io/pablodmelo/tero-cart@sha256:a0cf3456c933dce16b0584e4c875032dec9bd34198b7a082d626688cec853ca7",
+      "checkout": "docker.io/pablodmelo/tero-checkout@sha256:3ae21f8ceebe9408f7c2e509beab0f1b19e67d89f9c72ff33ae142e5cf0abc5a",
+      "orders": "docker.io/pablodmelo/tero-orders@sha256:7dd481228d18621077cf52fd946e5d0bdb00e8a661347981f4c695971aaef1f3",
+      "ui": "docker.io/pablodmelo/tero-ui@sha256:555254942fb0becac5d3d6cdefde0de2c5982e1bce0b7d80604dc3d33015dbcf"
+    }
+  },
+  "environments": {
+    "dev": {
+      "environment": "dev",
+      "commit": "60293687289c4f2a0607a909af00feb72df5d0d8",
+      "status": "validated",
+      "taskDefinitionArn": "arn:aws:ecs:us-east-1:975050188085:task-definition/tero-dev:4",
+      "instanceId": "i-027ab2d473feb8bc2",
+      "containers": [
+        {
+          "name": "ui",
+          "status": "RUNNING",
+          "health": "HEALTHY"
+        },
+        {
+          "name": "db",
+          "status": "RUNNING",
+          "health": "HEALTHY"
+        },
+        {
+          "name": "catalog",
+          "status": "RUNNING",
+          "health": "HEALTHY"
+        },
+        {
+          "name": "redis",
+          "status": "RUNNING",
+          "health": "HEALTHY"
+        },
+        {
+          "name": "admin",
+          "status": "RUNNING",
+          "health": "HEALTHY"
+        },
+        {
+          "name": "orders",
+          "status": "RUNNING",
+          "health": "HEALTHY"
+        },
+        {
+          "name": "checkout",
+          "status": "RUNNING",
+          "health": "HEALTHY"
+        },
+        {
+          "name": "carts",
+          "status": "RUNNING",
+          "health": "HEALTHY"
+        }
+      ],
+      "desired": 1,
+      "running": 1,
+      "pending": 0,
+      "rolloutState": "COMPLETED",
+      "smoke": "Smoke tests passed: UI, admin, catalog, carts, orders and checkout",
+      "shutdown": {
+        "environment": "dev",
+        "instance_id": "i-027ab2d473feb8bc2",
+        "state": "stopped"
+      },
+      "changes": [
+        {
+          "address": "module.application[0].aws_ecs_service.app",
+          "actions": [
+            "update"
+          ]
+        },
+        {
+          "address": "module.application[0].aws_ecs_task_definition.app",
+          "actions": [
+            "delete",
+            "create"
+          ]
+        }
+      ],
+      "scans": {
+        "admin": {
+          "highCritical": 0,
+          "artifactName": "docker.io/pablodmelo/tero-admin@sha256:05ae1aa3f7ef40f56d1b05650751afd37ce7a9918340c89cfd7c6f605a305d26"
+        },
+        "catalog": {
+          "highCritical": 0,
+          "artifactName": "docker.io/pablodmelo/tero-catalog@sha256:bed8dceac2471dabc751e91b29b7e0b9059a606c204d88319df93abc838577b2"
+        },
+        "cart": {
+          "highCritical": 0,
+          "artifactName": "docker.io/pablodmelo/tero-cart@sha256:a0cf3456c933dce16b0584e4c875032dec9bd34198b7a082d626688cec853ca7"
+        },
+        "checkout": {
+          "highCritical": 0,
+          "artifactName": "docker.io/pablodmelo/tero-checkout@sha256:3ae21f8ceebe9408f7c2e509beab0f1b19e67d89f9c72ff33ae142e5cf0abc5a"
+        },
+        "orders": {
+          "highCritical": 0,
+          "artifactName": "docker.io/pablodmelo/tero-orders@sha256:7dd481228d18621077cf52fd946e5d0bdb00e8a661347981f4c695971aaef1f3"
+        },
+        "ui": {
+          "highCritical": 0,
+          "artifactName": "docker.io/pablodmelo/tero-ui@sha256:555254942fb0becac5d3d6cdefde0de2c5982e1bce0b7d80604dc3d33015dbcf"
+        }
+      },
+      "zipSha256": "b76c0306b780e1efe45ac653b22a7428602a778427726d70672b0f73b9f490fe",
+      "zipCrcValid": true
+    },
+    "test": {
+      "environment": "test",
+      "commit": "60293687289c4f2a0607a909af00feb72df5d0d8",
+      "status": "validated",
+      "taskDefinitionArn": "arn:aws:ecs:us-east-1:975050188085:task-definition/tero-test:4",
+      "instanceId": "i-013b2e15747c735ae",
+      "containers": [
+        {
+          "name": "db",
+          "status": "RUNNING",
+          "health": "HEALTHY"
+        },
+        {
+          "name": "redis",
+          "status": "RUNNING",
+          "health": "HEALTHY"
+        },
+        {
+          "name": "admin",
+          "status": "RUNNING",
+          "health": "HEALTHY"
+        },
+        {
+          "name": "checkout",
+          "status": "RUNNING",
+          "health": "HEALTHY"
+        },
+        {
+          "name": "carts",
+          "status": "RUNNING",
+          "health": "HEALTHY"
+        },
+        {
+          "name": "ui",
+          "status": "RUNNING",
+          "health": "HEALTHY"
+        },
+        {
+          "name": "catalog",
+          "status": "RUNNING",
+          "health": "HEALTHY"
+        },
+        {
+          "name": "orders",
+          "status": "RUNNING",
+          "health": "HEALTHY"
+        }
+      ],
+      "desired": 1,
+      "running": 1,
+      "pending": 0,
+      "rolloutState": "COMPLETED",
+      "smoke": "Smoke tests passed: UI, admin, catalog, carts, orders and checkout",
+      "shutdown": {
+        "environment": "test",
+        "instance_id": "i-013b2e15747c735ae",
+        "state": "stopped"
+      },
+      "changes": [
+        {
+          "address": "module.application[0].aws_ecs_service.app",
+          "actions": [
+            "update"
+          ]
+        },
+        {
+          "address": "module.application[0].aws_ecs_task_definition.app",
+          "actions": [
+            "delete",
+            "create"
+          ]
+        }
+      ],
+      "scans": {
+        "admin": {
+          "highCritical": 0,
+          "artifactName": "docker.io/pablodmelo/tero-admin@sha256:05ae1aa3f7ef40f56d1b05650751afd37ce7a9918340c89cfd7c6f605a305d26"
+        },
+        "catalog": {
+          "highCritical": 0,
+          "artifactName": "docker.io/pablodmelo/tero-catalog@sha256:bed8dceac2471dabc751e91b29b7e0b9059a606c204d88319df93abc838577b2"
+        },
+        "cart": {
+          "highCritical": 0,
+          "artifactName": "docker.io/pablodmelo/tero-cart@sha256:a0cf3456c933dce16b0584e4c875032dec9bd34198b7a082d626688cec853ca7"
+        },
+        "checkout": {
+          "highCritical": 0,
+          "artifactName": "docker.io/pablodmelo/tero-checkout@sha256:3ae21f8ceebe9408f7c2e509beab0f1b19e67d89f9c72ff33ae142e5cf0abc5a"
+        },
+        "orders": {
+          "highCritical": 0,
+          "artifactName": "docker.io/pablodmelo/tero-orders@sha256:7dd481228d18621077cf52fd946e5d0bdb00e8a661347981f4c695971aaef1f3"
+        },
+        "ui": {
+          "highCritical": 0,
+          "artifactName": "docker.io/pablodmelo/tero-ui@sha256:555254942fb0becac5d3d6cdefde0de2c5982e1bce0b7d80604dc3d33015dbcf"
+        }
+      },
+      "zipSha256": "d32a28f87fa9fdd8bb18269db4cbc5f6669961e55c2ce775bd05cf90da181ab8",
+      "zipCrcValid": true,
+      "e2e": "E2E passed: catalog → cart → checkout → persisted order",
+      "zap": {
+        "ui": {
+          "highAlertTypes": 0,
+          "mediumAlertTypes": 4,
+          "lowAlertTypes": 2,
+          "informationalAlertTypes": 2
+        },
+        "admin": {
+          "highAlertTypes": 0,
+          "mediumAlertTypes": 3,
+          "lowAlertTypes": 2,
+          "informationalAlertTypes": 1
+        }
+      }
+    },
+    "prod": {
+      "environment": "prod",
+      "commit": "60293687289c4f2a0607a909af00feb72df5d0d8",
+      "status": "validated",
+      "taskDefinitionArn": "arn:aws:ecs:us-east-1:975050188085:task-definition/tero-prod:4",
+      "instanceId": "i-0d0c439d9830bbef1",
+      "containers": [
+        {
+          "name": "admin",
+          "status": "RUNNING",
+          "health": "HEALTHY"
+        },
+        {
+          "name": "carts",
+          "status": "RUNNING",
+          "health": "HEALTHY"
+        },
+        {
+          "name": "orders",
+          "status": "RUNNING",
+          "health": "HEALTHY"
+        },
+        {
+          "name": "catalog",
+          "status": "RUNNING",
+          "health": "HEALTHY"
+        },
+        {
+          "name": "redis",
+          "status": "RUNNING",
+          "health": "HEALTHY"
+        },
+        {
+          "name": "ui",
+          "status": "RUNNING",
+          "health": "HEALTHY"
+        },
+        {
+          "name": "checkout",
+          "status": "RUNNING",
+          "health": "HEALTHY"
+        },
+        {
+          "name": "db",
+          "status": "RUNNING",
+          "health": "HEALTHY"
+        }
+      ],
+      "desired": 1,
+      "running": 1,
+      "pending": 0,
+      "rolloutState": "COMPLETED",
+      "smoke": "Smoke tests passed: UI, admin, catalog, carts, orders and checkout",
+      "shutdown": {
+        "environment": "prod",
+        "instance_id": "i-0d0c439d9830bbef1",
+        "state": "stopped"
+      },
+      "changes": [
+        {
+          "address": "module.application[0].aws_ecs_service.app",
+          "actions": [
+            "update"
+          ]
+        },
+        {
+          "address": "module.application[0].aws_ecs_task_definition.app",
+          "actions": [
+            "delete",
+            "create"
+          ]
+        }
+      ],
+      "scans": {
+        "admin": {
+          "highCritical": 0,
+          "artifactName": "docker.io/pablodmelo/tero-admin@sha256:05ae1aa3f7ef40f56d1b05650751afd37ce7a9918340c89cfd7c6f605a305d26"
+        },
+        "catalog": {
+          "highCritical": 0,
+          "artifactName": "docker.io/pablodmelo/tero-catalog@sha256:bed8dceac2471dabc751e91b29b7e0b9059a606c204d88319df93abc838577b2"
+        },
+        "cart": {
+          "highCritical": 0,
+          "artifactName": "docker.io/pablodmelo/tero-cart@sha256:a0cf3456c933dce16b0584e4c875032dec9bd34198b7a082d626688cec853ca7"
+        },
+        "checkout": {
+          "highCritical": 0,
+          "artifactName": "docker.io/pablodmelo/tero-checkout@sha256:3ae21f8ceebe9408f7c2e509beab0f1b19e67d89f9c72ff33ae142e5cf0abc5a"
+        },
+        "orders": {
+          "highCritical": 0,
+          "artifactName": "docker.io/pablodmelo/tero-orders@sha256:7dd481228d18621077cf52fd946e5d0bdb00e8a661347981f4c695971aaef1f3"
+        },
+        "ui": {
+          "highCritical": 0,
+          "artifactName": "docker.io/pablodmelo/tero-ui@sha256:555254942fb0becac5d3d6cdefde0de2c5982e1bce0b7d80604dc3d33015dbcf"
+        }
+      },
+      "zipSha256": "b6591fff6e8259181947dfda5b5bc7c023a5ae56250745d8356ddf1a284253cc",
+      "zipCrcValid": true
+    }
+  },
+  "scope": "Artefactos originales descargados y cotejados: SHA-256 contra GitHub, CRC, commit, digests de escaneos, servicio ECS, salud, pruebas y apagado. Sin consultas AWS directas nuevas del asistente; estado al cierre de los jobs, no disponibilidad continua. El ensayo de alarmas y rollback son evidencias separadas.",
+  "originalWorkspaceArchive": "evidencias/despliegue/2026-12-03/"
+}
