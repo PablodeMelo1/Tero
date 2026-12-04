@@ -15,10 +15,31 @@ futura ni sobre checks remotos todavía no ejecutados.
 | Funcionamiento de Tero | Ocho contenedores saludables, cinco rutas HTTP y compra completa por ambiente. | Recorrido visual de navegador y E2E de gestión de Admin en la nube. |
 | Conservación de datos | La misma orden se recuperó después de apagar/encender cada EC2. | Backup/restauración, pérdida de volumen y prueba independiente de Redis. |
 | Cierre operativo | Los tres jobs completaron el apagado de sus EC2 tras validar la release. | Comprobar otra vez al renovar Academy, que puede reiniciarlos. |
-| CD hacia ECS | CI, publicación y promoción Dev → Test → aprobación → Prod aprobadas en Actions. | Probar rollback y recuperación; completar las mejoras operativas de cada objetivo. |
+| CD hacia ECS | CI, publicación y promoción Dev → Test → aprobación → Prod aprobadas en Actions. Rollback manual Test :3 → :2 → :3 verificado en revisión, salud y restauración. | Compra/smoke durante el rollback, plan posterior sin drift y recuperación de backups. |
 
 La arquitectura y sus decisiones están en [AWS Academy](aws-academy.md) y
 [ECS](ecs.md); los gates y la operación del pipeline están en [CI/CD](ci-cd.md).
+
+## Protección de la rama principal
+
+El 03/12/2026 se verificó por API el ruleset
+[`Main-protection`](https://github.com/PablodeMelo1/Tero/rules/28688612), activo
+sobre `refs/heads/main`, y GitHub devolvió `protected=true` para esa rama.
+Exige PR, resolución de conversaciones, **Required CI gate** de GitHub Actions
+(`integration_id=15368`) y rama actualizada. No tiene actores con bypass y
+bloquea borrado, force push y creación de la referencia. Esta última restricción
+no impide trabajar con la rama existente ni crear ramas de trabajo con otro nombre.
+
+La [evidencia JSON](evidence/main-protection-validation-2026-12-03.json) conserva
+las respuestas relevantes y la identidad del check. El check ya existe y aprobó
+en el commit `6029368`; ese resultado es anterior al ruleset. La validación
+comprueba su configuración y alcance, sin intentar un push directo ni un merge
+rechazado. La próxima PR servirá para observar el control en su uso normal.
+
+Las aprobaciones requeridas quedaron en **0 de forma provisional** por trabajo
+individual. La exigencia docente de revisión ajena continúa abierta; este
+resultado no acredita colaboración ni una excepción concedida. El asistente
+solo consultó la configuración; el usuario creó el ruleset desde GitHub.
 
 ## Seguridad de la configuración local
 
@@ -57,7 +78,34 @@ Las pruebas de autenticación reciben credenciales aleatorias propias.
 | Configuración y observabilidad Admin | `node --test test/config.test.cjs test/observability.test.cjs` aprobado. Se verifica rechazo de cada secreto ausente/vacío/en blanco y carga con valores externos, sin conectar a DB ni abrir HTTP. |
 | Suite Python de automatización | 141 pruebas ejecutadas: 140 aprobadas y una con `PermissionError` al abrir un socket en `test_deploy.py`. Las operaciones AWS de esas pruebas son simuladas. |
 | Suite completa Admin | `npm test` no completa autenticación: `listen EPERM` al intentar abrir `127.0.0.1` en el sandbox. Las pruebas se conservan para CI, sin omitirlas ni cambiar sus aserciones. |
-| Integración de contenedores | Pendiente: el entorno no tiene acceso al daemon Docker. No se atribuye una compra o un login real a la validación del modelo Compose. |
+| Integración de contenedores | No ejecutada en el sandbox por falta de acceso al daemon. El arranque y las pruebas posteriores desde la terminal del usuario se documentan debajo; no se atribuyen al parser. |
+
+La [comprobación local del 03/12](evidence/local-compose-validation-2026-12-03.json)
+confirma de nuevo las cuatro pruebas del parser y un modelo válido de ocho
+servicios usando un `.env` privado, ignorado por Git y con permisos `0600`.
+Los únicos puertos publicados son UI/Admin en loopback. El proyecto
+`tero-local-validacion` utiliza su propio volumen para probar el arranque sin
+reutilizar la DB de otro proyecto Compose. El
+[README](../README.md#comprobar-el-arranque-local-seguro) contiene arranque,
+smoke, compra y detención de ese proyecto.
+
+El cliente Docker 29.10.1 y Compose 5.8.1 están disponibles, pero el entorno del
+asistente recibe `permission denied` al conectar a `/var/run/docker.sock`.
+El usuario ejecutó el arranque y compartió la salida: seis imágenes construidas,
+red y volumen propios creados, ocho contenedores en ejecución, siete con estado
+`healthy` y Redis en ejecución sin healthcheck de contenedor. `ps` confirma
+UI/Admin en `127.0.0.1:8080/8081` y DB/Redis sin puertos del host publicados.
+Esta evidencia proviene de su terminal; el asistente tampoco puede abrir sockets
+HTTP locales. El usuario también ejecutó los scripts: smoke aprobó UI, Admin y
+las rutas de los cuatro backends; E2E aprobó catálogo → carrito → checkout →
+orden persistida. El usuario confirmó también login en Admin, listado de
+productos, consulta de la orden recién creada y cierre de sesión. Esta
+comprobación manual completa el recorrido local previsto; no acredita todo el
+CRUD de Admin ni su E2E en AWS. El usuario confirmó después la detención con
+`compose down` sin `-v`; no aportó otra salida de `ps` ni se hizo una consulta
+directa desde el asistente. Se solicitó conservar el volumen, sin comprobar una
+nueva lectura de sus datos tras reiniciar. El `.env` no se incorpora a la
+evidencia ni al repositorio.
 
 La PR [#31](https://github.com/PablodeMelo1/Tero/pull/31), commit `cb45d0a`,
 agregó comprobación remota en la
@@ -75,19 +123,42 @@ imagen, no tres vulnerabilidades distintas. Catalog y Orders aprobaron su
 escaneo. El gate final falló e integración, publicación y despliegues quedaron
 omitidos; esa ejecución no acredita una compra E2E de esta corrección.
 
-Los cuatro Dockerfiles Alpine ahora exigen los tres paquetes con mínimo
-`1.37.0-r31`, conservando los mínimos de OpenSSL y Kerberos donde corresponden.
-La [versión publicada por Alpine](https://pkgs.alpinelinux.org/package/v3.23/main/x86_64/busybox)
-confirma que ese paquete existe en la rama usada. No se cambian digests base,
-dependencias de aplicación ni política HIGH/CRITICAL y no se añade una
-excepción al escáner. La nueva capa debe reconstruirse y volver a pasar Trivy
-e integración en CI; el entorno local sigue sin acceso al daemon Docker.
+Los cuatro Dockerfiles Alpine exigen `busybox`, `busybox-binsh` y `ssl_client`
+con mínimo `1.37.0-r31`, conservando los mínimos de OpenSSL y Kerberos y la
+política de bloqueo HIGH/CRITICAL. La corrección `89ccf0f` aprobó la
+[ejecución de PR 47019866850](https://github.com/PablodeMelo1/Tero/actions/runs/47019866850),
+incluidos seis builds/escaneos, integración y compra E2E.
 
-No se comprobó rotación de credenciales anteriores. La corrección retira los
-valores del árbol de trabajo vigente; no elimina su presencia histórica en Git.
-Las credenciales que hayan sido reales requieren revisión y rotación
-independiente. La corrección de imágenes, el gate completo y la integración
-siguen pendientes de una nueva ejecución antes de fusionar.
+La PR #31 se integró como `60293687289c4f2a0607a909af00feb72df5d0d8`. La
+[promoción 47021649681, intento 2](https://github.com/PablodeMelo1/Tero/actions/runs/47021649681/attempts/2)
+terminó success con 23 jobs aprobados, luego de renovar las credenciales
+temporales de Academy. Prod recibió aprobación de `PablodeMelo1`.
+
+| Ambiente | ECS | Evidencia de aplicación | Cierre |
+| --- | --- | --- | --- |
+| Dev | `tero-dev:4` | 8 contenedores RUNNING/HEALTHY, rollout COMPLETED y smoke aprobado | EC2 stopped |
+| Test | `tero-test:4` | Mismos controles, compra E2E y gate ZAP aprobados | EC2 stopped |
+| Prod | `tero-prod:4` | 8 contenedores RUNNING/HEALTHY, rollout COMPLETED y smoke aprobado | EC2 stopped |
+
+Se verificaron los ZIP originales de release y de cada ambiente: SHA-256 contra
+GitHub, CRC y contenido de `deployment.json`, `ecs-service.json`, `shutdown.json`,
+smoke y seis reportes Trivy por ambiente. Los 18 escaneos coinciden con los
+digests promovidos y contienen cero HIGH/CRITICAL. ZAP registra cero tipos de
+alerta alta; mantiene cuatro medios/dos bajos en UI y tres medios/dos bajos en
+Admin. La compra de Test completó catálogo, carrito, checkout y orden persistida.
+Los planes cambiaron solo servicio y definición de tarea ECS. La salud y el
+apagado corresponden al momento del job, sin una nueva prueba de alarmas.
+
+El [snapshot de la release](evidence/release-validation-2026-12-03.json) conserva
+commit, aprobación, metadatos/hashes de artefactos y reportes de los tres ambientes.
+Los originales quedan archivados fuera del repositorio, en
+`evidencias/despliegue/2026-12-03/` del workspace del obligatorio. GitHub conserva
+los artefactos `release`, `deployment-dev`, `deployment-test` y `deployment-prod`
+en la ejecución enlazada. No se comprobó rotación de credenciales históricas;
+el Compose de desarrollo pasó el parser y el usuario confirmó su arranque
+local, smoke, compra E2E y login/consulta/logout manuales de Admin. El usuario
+también confirmó la detención de esta instancia.
+La aprobación de Prod tampoco equivale a revisión ajena de la PR.
 
 ## Release y recursos comprobados
 
@@ -337,13 +408,15 @@ discos, que continúan facturándose.
 
 Un fallo E2E/DAST o de apagado debe bloquear la promoción. La revocación de
 Academy puede impedir cleanup; la [guía CI/CD](ci-cd.md#encendido-apagado-y-tratamiento-de-fallos)
-explica la intervención necesaria. El workflow manual de rollback está postergado
-y tampoco se ejercitó un rollback real de ECS.
+explica la intervención necesaria. El workflow manual de rollback está postergado.
+El ensayo manual posterior de Test `:3 → :2 → :3` sí comprobó cambio real,
+salud y restauración; sus límites se conservan en la
+[evidencia de rollback](evidence/rollback-test-validation-2026-12-02.json).
 
-La [observabilidad y componente serverless](observability.md) tienen una nueva
-implementación con CI aprobado, además de pruebas locales de contratos y privacidad. Su
-despliegue, comprobación de métricas/logs y ensayo de alarmas/Lambda en AWS siguen
-pendientes: esta promoción anterior no los demuestra. TLS/exposición final,
+Esta promoción anterior no demuestra la
+[observabilidad y componente serverless](observability.md) incorporados después.
+Su despliegue y ensayo de métricas/logs y alarmas/Lambda sí se comprobaron en
+Prod, como registra la sección siguiente. TLS/exposición final,
 backups/restauración y otras evidencias del obligatorio conservan sus pendientes.
 
 ## CI de observabilidad y serverless
@@ -377,8 +450,9 @@ La [ejecución 46774385515](https://github.com/PablodeMelo1/Tero/actions/runs/46
 commit `ca8c0af34fed718cede2654d7ac1977ac65e9524`, terminó **success** en su
 primer intento: los 23 jobs aprobaron CI, calidad, seguridad, construcción y
 escaneo de seis imágenes, integración, publicación y promoción completa.
-Esta release sustituye la evidencia fallida de `46750870259` como estado vigente
-de la promoción de las imágenes instrumentadas.
+Esta release acreditó la promoción corregida de las imágenes instrumentadas,
+tras el fallo de `46750870259`. La promoción más reciente comprobada corresponde
+a `6029368`, cuyo snapshot se enlaza en Seguridad de la configuración local.
 
 La espera corregida consulta hasta que la revisión alcance `COMPLETED`, en
 lugar de rechazar inmediatamente un estado `IN_PROGRESS` que puede dejar pasar
@@ -409,8 +483,9 @@ dashboard, dos alarmas, Lambda, SNS y cola de fallos, conservando commit
 Esta evidencia proviene de las salidas CloudShell compartidas; no de una
 consulta directa de AWS desde el entorno local.
 
-La activación aplicada también debe integrarse a `main` antes del próximo CD,
-para mantener el código alineado con el estado remoto.
+La activación aplicada se integró en `main` con la PR #30, commit `c41c352`.
+Las promociones posteriores conservaron esa configuración y recursos; los
+reportes de `6029368` están en el snapshot de release enlazado anteriormente.
 
 El verificador de observabilidad aprobó en CloudShell a las
 `2026-12-02T01:07:42.762129+00:00`, con ventana de quince minutos. El reporte
@@ -422,8 +497,8 @@ de ambas alarmas en `OK` y Lambda activa con el rol/runtime previstos. La
 generación de tráfico por SSM terminó `Success`; incluyó respuestas 404 y 401
 controladas. El reporte se generó como `reports/observability.json` en la copia
 temporal CloudShell y se compartió en el chat; sus resultados quedan consolidados
-aquí. Esa carpeta temporal se perdió al renovar el entorno: falta generar el
-reporte actualizado en la copia persistente para exportarlo.
+aquí. Esa carpeta temporal se perdió al renovar el entorno; el reporte se generó
+de nuevo en la copia persistente al cerrar el ensayo, como se documenta abajo.
 
 El ensayo de entrega partió con ambas alarmas en `OK`; se utilizó
 `SetAlarmState` para pasar temporalmente a `ALARM`. El reporte
@@ -481,6 +556,7 @@ AWS directas desde el entorno local.
 El usuario confirmó que todos los hosts quedaron apagados y que descargó
 `tero-observabilidad-evidencias-2026-12-02.zip`, cerrando la sesión de ensayo.
 No se compartió una nueva salida JSON ni timestamps del apagado; la procedencia
-de esa comprobación es la confirmación del usuario. Queda integrar la activación
-a `main` y validar el CI/CD de ese cambio, según
-[la guía operativa](observability.md#comprobación-en-prod-y-evidencia).
+de esa comprobación es la confirmación del usuario. La activación ya está
+integrada y las promociones posteriores aprobaron, según
+[la guía operativa](observability.md#comprobación-en-prod-y-evidencia) y el
+[snapshot de release](evidence/release-validation-2026-12-03.json).

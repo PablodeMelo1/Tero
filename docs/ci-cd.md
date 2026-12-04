@@ -12,10 +12,11 @@ y ya está integrada en `main`. Los controles de código, infraestructura,
 imágenes e integración aprobaron en Actions y la publicación en Docker Hub está
 comprobada. La primera promoción real por Dev → Test → Prod se completó con éxito,
 incluida la aprobación humana de Prod y el apagado de cada EC2 al finalizar.
-La última release comprobada es `ca8c0af34fed718cede2654d7ac1977ac65e9524`, en la
-[ejecución 46774385515](https://github.com/PablodeMelo1/Tero/actions/runs/46774385515).
-Incluye las imágenes instrumentadas y la corrección que espera el rollout
-`COMPLETED`; los logs confirman validación y apagado en los tres ambientes.
+La última release comprobada es `60293687289c4f2a0607a909af00feb72df5d0d8`, en la
+[ejecución 47021649681, intento 2](https://github.com/PablodeMelo1/Tero/actions/runs/47021649681/attempts/2).
+Integra la configuración local segura y la corrección BusyBox. Los reportes
+confirman revisión `:4`, ocho contenedores sanos, rollout `COMPLETED`, smoke y
+apagado en cada ambiente; Test también aprobó compra E2E y el gate ZAP.
 El funcionamiento se explica en [ECS](ecs.md); los resultados y sus límites
 se respaldan en [validación](ci-cd-validation.md).
 
@@ -60,11 +61,27 @@ commit, manteniendo una sola línea de integración para los tres ambientes.
 La separación Dev/Test/Prod corresponde al despliegue y sus datos, no a mantener
 tres copias divergentes del código.
 
-La protección de `main` debe exigir el gate de CI y la aprobación de un revisor
-distinto del autor, según la letra. Esa revisión del cambio y la aprobación del
-despliegue en el Environment Prod son controles diferentes. La configuración
-efectiva de las reglas debe comprobarse en GitHub; el código del workflow por sí
-solo no demuestra que una regla de protección esté habilitada.
+`main` está protegida por el ruleset activo
+[`Main-protection`](https://github.com/PablodeMelo1/Tero/rules/28688612), creado
+por el usuario y verificado por API el 03/12/2026. Aplica exclusivamente a
+`refs/heads/main`, sin actores con bypass. Exige PR, resolución de conversaciones,
+el check **Required CI gate** de GitHub Actions y que la rama esté actualizada
+antes de fusionar. Bloquea borrado y force push; también restringe la creación
+de esa referencia, que ya existe. El gate reúne controles de fuentes, seis
+imágenes e integración: su nombre estable permite exigir el resultado conjunto.
+
+La [evidencia de configuración](evidence/main-protection-validation-2026-12-03.json)
+conserva el ruleset, `protected=true` y la correspondencia del check con GitHub
+Actions (integración `15368`). La protección clásica aparece deshabilitada;
+el control se aplica mediante el ruleset. No se intentó un push directo ni un
+merge rechazado para probarlo. La próxima PR permitirá observar el requisito
+en su flujo normal, sin confundir el CI anterior con una prueba nueva de bloqueo.
+
+Se requieren **0 aprobaciones provisionalmente**, porque el usuario trabaja
+solo. La letra exige aprobación de un revisor distinto del autor; queda aclarar
+con el docente cómo acreditar ese requisito individualmente. No se declara una
+excepción concedida ni una revisión ajena realizada. Esa revisión y la aprobación
+del despliegue en el Environment Prod son controles diferentes.
 
 ## Identidad y reproducibilidad de una release
 
@@ -208,8 +225,9 @@ Los Environments se llaman `dev`, `test` y `prod`. La política
 `.ci/environments.json` restringe despliegues a `main` y exige al menos un
 reviewer en Prod. El job consulta las reglas reales por API; crear un Environment
 sin restricciones no satisface esa comprobación. Para configurarlos se dispone
-de `github_environments.py`; la protección de la rama también debe exigir PR,
-revisión y el check **Required CI gate**, según los requisitos del equipo.
+de `github_environments.py`. El ruleset de `main` ya exige PR y el check
+**Required CI gate**; la revisión ajena sigue pendiente de aclaración docente
+para la modalidad individual, como se detalla en Gestión de cambios.
 
 En **Settings → Environments → AMBIENTE → Deployment branches and tags**, la
 opción debe ser **Selected branches and tags**, con una única regla de tipo
@@ -248,8 +266,13 @@ montaje, salud, pruebas y apagado. `deployment.json` distingue preparado de
 validado y `shutdown.json` registra un apagado completado. No se suben state,
 plan binario, JSON completo del plan, marcador local ni archivos de credenciales.
 
-ECS conserva circuit breaker y revisiones anteriores. El workflow manual para
-elegir una release previa está postergado; todavía no se probó un rollback real.
+ECS conserva circuit breaker y revisiones anteriores. El usuario ensayó
+manualmente Test `:3 → :2 → :3` desde la consola AWS, con cambio real de revisión,
+ocho contenedores sanos, restauración y apagado comprobados. La
+[evidencia del ensayo](evidence/rollback-test-validation-2026-12-02.json)
+no incluye compra/smoke durante el rollback ni un plan posterior sin drift.
+La operación y sus límites están en [ECS](ecs.md#recuperación-y-límites).
+El workflow manual de rollback sigue postergado; no fue utilizado en el ensayo.
 Un fallo E2E/DAST bloquea la promoción y activa el intento de apagado, sin un
 rollback funcional adicional implementado. Las herramientas Compose anteriores
 no gobiernan el servicio ECS. Volver de imagen tampoco revierte datos ni esquemas.
@@ -296,12 +319,14 @@ La versión está disponible en los paquetes oficiales
 [libssl3](https://pkgs.alpinelinux.org/package/v3.23/main/x86_64/libssl3).
 Cart conserva además su mínimo de Kerberos. Si el repositorio no ofrece las
 versiones exigidas, la construcción falla; no se silencian los hallazgos.
-El parche queda preparado en los Dockerfiles: su construcción, escaneo de
-seguridad e integración deben aprobarse en Actions antes de promover la release.
+Estos mínimos y la corrección BusyBox de la PR #31 ya aprobaron construcción,
+escaneo e integración en Actions y promoción como `6029368`. Cada nueva release
+debe repetir los controles; el resultado no garantiza CVEs futuras.
 
 El módulo de [observabilidad](observability.md) tiene activación explícita en Prod,
-aplicada por CloudShell y preparada en `infra/environments/prod.tfvars` para
-integrar a `main` antes de otra promoción.
+aplicada inicialmente por CloudShell e integrada en `main` mediante la PR #30.
+`infra/environments/prod.tfvars` conserva `enable_observability=true`; las
+promociones de `c41c352` y `6029368` ya aprobaron con esa configuración.
 Su primera creación y las actualizaciones de Lambda, dashboard o alarmas se
 aplican mediante un plan de infraestructura revisado. El CD mantiene su política
 de actualizar únicamente tarea y servicio: rechaza esos cambios ajenos a una
@@ -311,6 +336,7 @@ proponer la destrucción del módulo en una promoción posterior.
 La promoción ECS desde Actions, la instalación firmada del plugin y el acceso
 Academy por Run Command y túneles SSM aprobaron en los tres ambientes. Cada
 ejecución futura debe repetir sus controles con credenciales y base de CVEs
-vigentes. Quedan pendientes el rollback ejercitado, recuperación de backups y
+vigentes. Quedan pendientes la comprobación funcional del rollback manual,
+un plan posterior sin drift, recuperación de backups y
 las mejoras de operación identificadas en
 [validación de la solución](ci-cd-validation.md).

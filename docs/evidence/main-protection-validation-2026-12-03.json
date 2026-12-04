@@ -1,0 +1,123 @@
+{
+  "checkedAtUtc": "2026-12-03 19:36:56 UTC",
+  "repository": "PablodeMelo1/Tero",
+  "sources": {
+    "branch": "https://api.github.com/repos/PablodeMelo1/Tero/branches/main",
+    "rulesets": "https://api.github.com/repos/PablodeMelo1/Tero/rulesets?includes_parents=true",
+    "ruleset": "https://api.github.com/repos/PablodeMelo1/Tero/rulesets/28688612",
+    "checks": "https://api.github.com/repos/PablodeMelo1/Tero/commits/60293687289c4f2a0607a909af00feb72df5d0d8/check-runs?per_page=100"
+  },
+  "branch": {
+    "name": "main",
+    "sha": "60293687289c4f2a0607a909af00feb72df5d0d8",
+    "protected": true,
+    "classicProtection": {
+      "enabled": false,
+      "required_status_checks": {
+        "enforcement_level": "off",
+        "contexts": [],
+        "checks": []
+      }
+    }
+  },
+  "ruleset": {
+    "id": 28688612,
+    "name": "Main-protection",
+    "target": "branch",
+    "source_type": "Repository",
+    "source": "PablodeMelo1/Tero",
+    "enforcement": "active",
+    "conditions": {
+      "ref_name": {
+        "exclude": [],
+        "include": [
+          "refs/heads/main"
+        ]
+      }
+    },
+    "rules": [
+      {
+        "type": "deletion"
+      },
+      {
+        "type": "non_fast_forward"
+      },
+      {
+        "type": "pull_request",
+        "parameters": {
+          "required_approving_review_count": 0,
+          "dismiss_stale_reviews_on_push": false,
+          "required_reviewers": [],
+          "require_code_owner_review": false,
+          "require_last_push_approval": false,
+          "required_review_thread_resolution": true,
+          "require_extra_approval_for_unattributed_changes": false,
+          "allowed_merge_methods": [
+            "merge",
+            "squash",
+            "rebase"
+          ]
+        }
+      },
+      {
+        "type": "creation"
+      },
+      {
+        "type": "required_status_checks",
+        "parameters": {
+          "strict_required_status_checks_policy": true,
+          "do_not_enforce_on_create": false,
+          "required_status_checks": [
+            {
+              "context": "Required CI gate",
+              "integration_id": 15368
+            }
+          ]
+        }
+      }
+    ],
+    "node_id": "RRS_lACqUmVwb3NpdG9yec5VsjSFzgG1wOQ",
+    "created_at": "2026-12-03T16:35:38.339-03:00",
+    "updated_at": "2026-12-03T16:35:38.473-03:00",
+    "bypass_actors": [],
+    "current_user_can_bypass": "never",
+    "_links": {
+      "self": {
+        "href": "https://api.github.com/repos/PablodeMelo1/Tero/rulesets/28688612"
+      },
+      "html": {
+        "href": "https://github.com/PablodeMelo1/Tero/rules/28688612"
+      }
+    }
+  },
+  "requiredCheck": {
+    "name": "Required CI gate",
+    "integrationId": 15368,
+    "app": "github-actions",
+    "status": "completed",
+    "conclusion": "success",
+    "jobUrl": "https://github.com/PablodeMelo1/Tero/actions/runs/47021649681/job/143969474436"
+  },
+  "validation": {
+    "configurationVerified": true,
+    "mainProtected": true,
+    "requiredPullRequest": true,
+    "requiredConversationResolution": true,
+    "requiredCiGate": true,
+    "requireBranchUpToDate": true,
+    "blockDeletion": true,
+    "blockForcePush": true,
+    "bypassActors": 0,
+    "requiredApprovals": 0,
+    "additionalCreationRestriction": true,
+    "remoteWriteByAssistant": false,
+    "negativePushOrMergeTestPerformed": false,
+    "limitations": [
+      "Se verificaron la configuración activa, el alcance refs/heads/main y protected=true; no se intentó un push directo ni un merge rechazado.",
+      "El endpoint /rules/branches/main no está soportado por el conector; no se usa como evidencia de evaluación efectiva.",
+      "El check success corresponde al commit observado, anterior a la creación del ruleset; no es una PR nueva validando la regla.",
+      "La protección clásica aparece deshabilitada; la protección observada se aplica mediante el ruleset activo.",
+      "Cero aprobaciones es una configuración provisional por trabajo individual. La revisión ajena exigida por la letra permanece pendiente de aclaración docente."
+    ]
+  }
+}

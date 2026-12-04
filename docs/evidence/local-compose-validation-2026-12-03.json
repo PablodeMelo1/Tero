@@ -1,0 +1,148 @@
+{
+  "checkedAtUtc": "2026-12-03T23:41:23.147073+00:00",
+  "status": "local_validation_complete_user_confirmed_shutdown",
+  "project": "tero-local-validacion",
+  "source": "Parser verificado por el asistente; arranque y docker compose ps proporcionados por el usuario desde su terminal local.",
+  "versions": {
+    "dockerClient": "29.10.1",
+    "compose": "5.8.1"
+  },
+  "configuration": {
+    "valid": true,
+    "services": [
+      "admin",
+      "carts",
+      "catalog",
+      "checkout",
+      "db",
+      "orders",
+      "redis",
+      "ui"
+    ],
+    "hostPorts": {
+      "admin": [
+        {
+          "mode": "ingress",
+          "host_ip": "127.0.0.1",
+          "target": 8080,
+          "published": "8081",
+          "protocol": "tcp"
+        }
+      ],
+      "ui": [
+        {
+          "mode": "ingress",
+          "host_ip": "127.0.0.1",
+          "target": 8080,
+          "published": "8080",
+          "protocol": "tcp"
+        }
+      ]
+    },
+    "dbVolume": "tero-local-validacion_db-data",
+    "privateEnvExists": true,
+    "privateEnvIgnoredByGit": true,
+    "privateEnvMode": "0600",
+    "credentialsGenerated": 3,
+    "secretValuesRecorded": false
+  },
+  "existingTests": {
+    "command": "python3 -m unittest discover -s tests -p test_local_compose.py -v",
+    "passed": 4,
+    "failed": 0,
+    "scope": "Real configuration parser, no running containers"
+  },
+  "runtime": {
+    "executedByAssistant": false,
+    "reason": "permission denied connecting to unix:///var/run/docker.sock",
+    "userAskedToRunFromLocalTerminal": true,
+    "containersVerified": true,
+    "smokeVerified": true,
+    "purchaseVerified": true,
+    "adminLoginVerified": true,
+    "shutdownVerified": true,
+    "verificationSource": "Salida de up --build -d --wait y ps compartida por el usuario",
+    "servicesRunning": 8,
+    "servicesHealthy": 7,
+    "servicesWithoutContainerHealthcheck": [
+      "redis"
+    ],
+    "buildsSucceeded": [
+      "ui",
+      "admin",
+      "catalog",
+      "carts",
+      "orders",
+      "checkout"
+    ],
+    "networkCreated": "tero-local-validacion_default",
+    "dbVolumeCreated": "tero-local-validacion_db-data",
+    "observedHostPorts": {
+      "ui": "127.0.0.1:8080->8080/tcp",
+      "admin": "127.0.0.1:8081->8080/tcp"
+    },
+    "dataHostPortsPublished": false,
+    "assistantHttpAccess": "Operation not permitted al abrir socket local; smoke no llegó a consultar la aplicación.",
+    "services": [
+      {
+        "service": "admin",
+        "container": "tero-local-validacion-admin-1",
+        "status": "running",
+        "health": "healthy"
+      },
+      {
+        "service": "carts",
+        "container": "tero-local-validacion-carts-1",
+        "status": "running",
+        "health": "healthy"
+      },
+      {
+        "service": "catalog",
+        "container": "tero-local-validacion-catalog-1",
+        "status": "running",
+        "health": "healthy"
+      },
+      {
+        "service": "checkout",
+        "container": "tero-local-validacion-checkout-1",
+        "status": "running",
+        "health": "healthy"
+      },
+      {
+        "service": "db",
+        "container": "tero-local-validacion-db-1",
+        "status": "running",
+        "health": "healthy"
+      },
+      {
+        "service": "orders",
+        "container": "tero-local-validacion-orders-1",
+        "status": "running",
+        "health": "healthy"
+      },
+      {
+        "service": "redis",
+        "container": "tero-local-validacion-redis-1",
+        "status": "running",
+        "health": "not_configured"
+      },
+      {
+        "service": "ui",
+        "container": "tero-local-validacion-ui-1",
+        "status": "running",
+        "health": "healthy"
+      }
+    ],
+    "functionalVerificationSource": "Salidas compartidas por el usuario desde su terminal local",
+    "smokeResult": "Smoke tests passed: UI, admin, catalog, carts, orders and checkout",
+    "purchaseResult": "E2E passed: catalog → cart → checkout → persisted order",
+    "adminProductsVerified": true,
+    "adminOrderVerified": true,
+    "adminLogoutVerified": true,
+    "adminVerificationSource": "Confirmación del usuario tras ingresar al panel, consultar productos y orden creada, y cerrar sesión.",
+    "shutdownVerificationSource": "Confirmación del usuario (listo) tras solicitar compose down y compose ps; sin salida adicional ni consulta directa del asistente.",
+    "shutdownMethod": "docker compose -p tero-local-validacion down, sin -v",
+    "shutdownOutputReceived": false,
+    "volumePreservationObserved": false
+  }
+}

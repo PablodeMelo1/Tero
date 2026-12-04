@@ -1,0 +1,88 @@
+{
+  "archivedAt": "2026-12-02T22:54:42.982471-03:00",
+  "exerciseDateLocal": "2026-12-02",
+  "timezone": "America/Montevideo",
+  "region": "us-east-1",
+  "performedBy": "Usuario, manualmente desde consola AWS; asistente guió y revisó capturas.",
+  "method": "Consola AWS exclusivamente: sin CLI, scripts, workflows ni llamadas AWS del asistente.",
+  "cluster": "tero-test",
+  "service": "tero-test",
+  "sequence": [
+    3,
+    2,
+    3
+  ],
+  "baseline": {
+    "serviceRevision": 3,
+    "runningTasks": 1,
+    "desiredTasks": 1,
+    "healthyContainers": 8,
+    "taskId": "b096635be853411f99f954acab9330e9"
+  },
+  "deploymentConfiguration": {
+    "desiredCount": 1,
+    "minimumHealthyPercent": 0,
+    "maximumPercent": 100,
+    "controller": "ECS",
+    "strategy": "Rolling update"
+  },
+  "rollback": {
+    "runningTaskRevision": 2,
+    "runningTasks": 1,
+    "healthyContainers": 8,
+    "uiEvent": "server_started",
+    "uiEventSeverity": "INFO",
+    "uiEventPort": 8080,
+    "uiEventTimestampUtc": "2026-12-03T01:37:20.508Z"
+  },
+  "restoration": {
+    "serviceRevision": 3,
+    "runningTasks": 1,
+    "desiredTasks": 1,
+    "deploymentStatusAsShown": "Realizado correctamente",
+    "healthyContainers": 8,
+    "containerImagePrefixesMatchRevision3": true,
+    "taskDefinitionRevisionVisibleInRestorationTaskDetails": false
+  },
+  "shutdown": [
+    {
+      "environment": "dev",
+      "name": "tero-dev",
+      "instanceId": "i-027ab2d473feb8bc2",
+      "observedState": "Detenida",
+      "normalizedState": "stopped"
+    },
+    {
+      "environment": "test",
+      "name": "tero-test",
+      "instanceId": "i-013b2e15747c735ae",
+      "observedState": "Detenida",
+      "normalizedState": "stopped"
+    },
+    {
+      "environment": "prod",
+      "name": "tero-prod",
+      "instanceId": "i-0d0c439d9830bbef1",
+      "observedState": "Detenida",
+      "normalizedState": "stopped"
+    }
+  ],
+  "verified": [
+    "Cambio manual a una revisión anterior y ejecución real de la revisión 2.",
+    "Ocho contenedores con estado correcto en las tres fases.",
+    "Arranque UI en revisión 2 mediante un evento INFO.",
+    "Restauración del servicio a revisión 3 con despliegue realizado correctamente.",
+    "Apagado final de los tres hosts confirmado en captura EC2."
+  ],
+  "notVerified": [
+    "Compra funcional o smoke HTTP durante este ensayo.",
+    "Conservación de una misma orden/sesión durante el rollback.",
+    "Compatibilidad ante migraciones de datos o restauración de datos.",
+    "Ausencia global de errores en todos los logs; solo se revisó el registro de UI mostrado.",
+    "Plan Terraform posterior que confirme ausencia completa de drift.",
+    "Saldo Academy o costo total del laboratorio."
+  ],
+  "result": "Ensayo manual ECS 3-2-3 verificado en despliegue, ejecución y salud. Cierre económico verificado. Validación funcional pendiente; no declarar TERO-048 íntegramente cerrada por estas capturas.",
+  "originalWorkspaceArchive": "evidencias/rollback/2026-12-02/ (13 capturas originales y manifest SHA-256)",
+  "sourceResultSha256": "3fcce38fc718dfdcc4a19105affd2e251f13afdcd941a2afdce1025cda6a3b71"
+}
