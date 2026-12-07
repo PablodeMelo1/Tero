@@ -125,6 +125,15 @@ Se corrigieron dependencias y librerías de las imágenes, incluidos OpenSSL,
 Kerberos y BusyBox. La PR #31 fue bloqueada por BusyBox y aprobó después de
 actualizar los paquetes y repetir build, escaneo e integración.
 
+Admin, UI y Checkout fijan `cross-spawn` 7.1.1 para corregir
+[CVE-2026-137197](https://github.com/moxystudio/node-cross-spawn/security/advisories/GHSA-w3gc-668g-rf8f),
+detectada por Trivy en la PR #33. Se actualizaron los tres manifests y locks,
+verificando la integridad del paquete y su checksum Yarn. Compilan los tres
+servicios y aprobaron las pruebas disponibles de Checkout, configuración de
+Admin y observabilidad. Las pruebas HTTP de Admin/UI requieren un entorno
+que permita abrir puertos locales. La corrección está preparada; falta
+repetir CI y Trivy antes de considerarla validada para publicar.
+
 Semgrep revisa seguridad del código; Checkov analiza Dockerfiles y Terraform.
 Las excepciones Checkov están acotadas y justificadas en el código; no omiten
 los gates de Trivy o SonarCloud.
