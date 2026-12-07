@@ -229,8 +229,8 @@ que la release solicitada se mantuvo: hay que comprobar su revisión. El
 [comportamiento oficial](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-circuit-breaker.html)
 no cubre todos los errores funcionales de una aplicación saludable.
 
-El usuario ensayó el **02/12/2026** un rollback real en Test desde la consola
-AWS, sin CLI, scripts ni un workflow nuevo: `tero-test:3 → tero-test:2 →
+El **02/12/2026** se ensayó un rollback real en Test desde la consola
+AWS: `tero-test:3 → tero-test:2 →
 tero-test:3`. Se comprobó una tarea en ejecución, ocho contenedores sanos,
 arranque UI en `:2`, restauración del servicio y apagado final de los tres hosts.
 La [evidencia resumida](evidence/rollback-test-validation-2026-12-02.json)
@@ -248,8 +248,7 @@ Los números `:3/:2` describen el ensayo histórico; no se seleccionan a ciegas
 para otra release.
 
 No se implementó un workflow manual para elegir una release anterior.
-Las herramientas `deploy.sh` y `rollback.sh` son
-del flujo Compose anterior y no gobiernan ECS. Recuperar imágenes anteriores
+La recuperación se realiza desde ECS. Recuperar imágenes anteriores
 reutiliza los mismos datos; no deshace migraciones ni restaura una base. Los
 cambios de esquema deben mantener compatibilidad o tener recuperación propia.
 
