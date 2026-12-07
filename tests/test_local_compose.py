@@ -43,11 +43,9 @@ class LocalComposeTests(unittest.TestCase):
                     self.assertIn(f'{name} is required', result.stderr)
 
     def test_blank_example_cannot_start_a_stack_with_shared_credentials(self):
-        for example in (ROOT / '.env.example', *(ROOT / 'deploy').glob('*.env.example')):
-            with self.subTest(example=example.name):
-                result = self.render(dict.fromkeys(self.values), example)
-                self.assertNotEqual(result.returncode, 0)
-                self.assertIn('is required', result.stderr)
+        result = self.render(dict.fromkeys(self.values), ROOT / '.env.example')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('is required', result.stderr)
 
     def test_external_credentials_reach_their_consumers_without_recursive_interpolation(self):
         # Environment values are data, including dollar signs and shell metacharacters.

@@ -1,6 +1,0 @@
-interface:
-  display_name: "Documentación de soluciones para la defensa"
-  short_description: "Explicar soluciones con evidencia y diagramas Mermaid"
-  default_prompt: "Usá $documentar-implementaciones para consolidar cómo quedó el objetivo alcanzado en Tero, su arquitectura, funcionamiento, decisiones, evidencia y límites para la defensa, incluyendo diagramas Mermaid cuando ayuden a visualizarlo."
-policy:
-  allow_implicit_invocation: true
