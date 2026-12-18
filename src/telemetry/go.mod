@@ -2,7 +2,7 @@ module retail-store/telemetry
 
 go 1.26.0
 
-toolchain go1.26.11
+toolchain go1.26.12
 
 require github.com/gin-gonic/gin v1.10.1
 

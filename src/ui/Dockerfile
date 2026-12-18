@@ -15,8 +15,8 @@ FROM node:22-alpine3.23@sha256:6868d4695b947ee120bffaa463fecd68cde370d7bfec92955
 WORKDIR /app
 ENV NODE_ENV=production PORT=8080
 # Require patched BusyBox and OpenSSL packages from the pinned Alpine branch.
-RUN apk add --no-cache 'busybox>=1.37.0-r31' 'busybox-binsh>=1.37.0-r31' \
-    'ssl_client>=1.37.0-r31' 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0'
+RUN apk add --no-cache 'busybox>=1.37.0-r34' 'busybox-binsh>=1.37.0-r34' \
+    'ssl_client>=1.37.0-r34' 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0'
 # Install tools stay in build stages; production executes Node directly.
 RUN rm -rf /usr/local/lib/node_modules /opt/yarn-* \
     /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \

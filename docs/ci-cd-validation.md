@@ -128,11 +128,9 @@ actualizar los paquetes y repetir build, escaneo e integración.
 Admin, UI y Checkout fijan `cross-spawn` 7.1.1 para corregir
 [CVE-2026-137197](https://github.com/moxystudio/node-cross-spawn/security/advisories/GHSA-w3gc-668g-rf8f),
 detectada por Trivy en la PR #33. Se actualizaron los tres manifests y locks,
-verificando la integridad del paquete y su checksum Yarn. Compilan los tres
-servicios y aprobaron las pruebas disponibles de Checkout, configuración de
-Admin y observabilidad. Las pruebas HTTP de Admin/UI requieren un entorno
-que permita abrir puertos locales. La corrección está preparada; falta
-repetir CI y Trivy antes de considerarla validada para publicar.
+verificando la integridad del paquete y su checksum Yarn. Las compilaciones,
+tests de los servicios y el escaneo de dependencias aprobaron en la
+[ejecución #31](https://github.com/PablodeMelo1/Tero/actions/runs/50218836046).
 
 La ejecución [#30 de Actions](https://github.com/PablodeMelo1/Tero/actions/runs/50205739510)
 detectó tres vulnerabilidades HIGH en dependencias Go, con siete hallazgos
@@ -140,14 +138,30 @@ entre Catalog, Orders y Telemetry. Los tres módulos fijan ahora
 `golang.org/x/net` v0.64.0 para corregir CVE-2026-97044 y CVE-2026-97047;
 Catalog fija además `github.com/klauspost/compress` v1.20.2 para corregir
 CVE-2026-116591. Go resolvió también las versiones transitivas necesarias de
-`x/crypto`, `x/sys`, `x/text` y `x/sync`, regenerando los `go.sum` con Go 1.26.11.
-El escaneo local con Trivy 0.76.1 y base actualizada el 18/12/2026 aprobó los
-nueve archivos de dependencias con cero HIGH/CRITICAL, incluyendo dependencias
-de desarrollo y sin ignorar vulnerabilidades sin parche. Compilaron Telemetry,
-Catalog y Orders con `-mod=readonly`; las suites de Catalog y Orders aprobaron
-con `-race` y la configuración de cobertura de CI. Estas comprobaciones son
-locales: las imágenes y el pipeline completo deben volver a validarse en
-Actions antes de publicar.
+`x/crypto`, `x/sys`, `x/text` y `x/sync`, regenerando los `go.sum`.
+
+La biblioteca estándar incluida en los binarios y los paquetes del sistema
+operativo requieren un control adicional al de los manifests. La ejecución
+#31 aprobó el análisis de código y bloqueó las seis imágenes por estos
+componentes. Catalog y Orders se compilan ahora con Go 1.26.12, fijado por
+digest y alineado con Actions y los tres `toolchain`: corrige CVE-2026-97044,
+CVE-2026-97047, CVE-2026-97048, CVE-2026-97049 y CVE-2026-97053 en `stdlib`.
+UI, Admin, Checkout y Cart exigen BusyBox, busybox-binsh y ssl_client desde
+1.37.0-r34, que corrige CVE-2026-124747 y CVE-2026-38754. Cart exige además
+Kerberos 1.22.4-r0 para CVE-2026-137717 y SQLite 3.54.1-r1 para
+CVE-2026-119373, CVE-2026-119374, CVE-2026-119379 y CVE-2026-119586.
+
+La [validación local del 18/12/2026](evidence/image-security-validation-2026-12-18.json)
+registra las seis imágenes reconstruidas y los nueve archivos de dependencias
+con cero HIGH/CRITICAL en Trivy 0.76.1 y base vigente. Conserva el análisis de
+dependencias de desarrollo y el bloqueo de vulnerabilidades sin parche.
+Telemetry compiló con Go 1.26.12 y `-mod=readonly`; Catalog y Orders aprobaron
+sus tests con `-race` y la cobertura de CI. Checkov aprobó los 18 controles de
+Dockerfiles y pasaron los 11 tests de políticas del pipeline. Con esas mismas
+imágenes, `scripts/ci-stack.sh` comprobó salud, smoke y compra hasta una orden
+persistida usando PostgreSQL y Redis aislados; eliminó sus contenedores, red y
+volúmenes al terminar. Esta evidencia es local: queda repetir Actions después
+de subir el cambio; no acredita publicación ni despliegue.
 
 Semgrep revisa seguridad del código; Checkov analiza Dockerfiles y Terraform.
 Las excepciones Checkov están acotadas y justificadas en el código; no omiten
