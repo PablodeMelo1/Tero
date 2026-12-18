@@ -134,6 +134,21 @@ Admin y observabilidad. Las pruebas HTTP de Admin/UI requieren un entorno
 que permita abrir puertos locales. La corrección está preparada; falta
 repetir CI y Trivy antes de considerarla validada para publicar.
 
+La ejecución [#30 de Actions](https://github.com/PablodeMelo1/Tero/actions/runs/50205739510)
+detectó tres vulnerabilidades HIGH en dependencias Go, con siete hallazgos
+entre Catalog, Orders y Telemetry. Los tres módulos fijan ahora
+`golang.org/x/net` v0.64.0 para corregir CVE-2026-97044 y CVE-2026-97047;
+Catalog fija además `github.com/klauspost/compress` v1.20.2 para corregir
+CVE-2026-116591. Go resolvió también las versiones transitivas necesarias de
+`x/crypto`, `x/sys`, `x/text` y `x/sync`, regenerando los `go.sum` con Go 1.26.11.
+El escaneo local con Trivy 0.76.1 y base actualizada el 18/12/2026 aprobó los
+nueve archivos de dependencias con cero HIGH/CRITICAL, incluyendo dependencias
+de desarrollo y sin ignorar vulnerabilidades sin parche. Compilaron Telemetry,
+Catalog y Orders con `-mod=readonly`; las suites de Catalog y Orders aprobaron
+con `-race` y la configuración de cobertura de CI. Estas comprobaciones son
+locales: las imágenes y el pipeline completo deben volver a validarse en
+Actions antes de publicar.
+
 Semgrep revisa seguridad del código; Checkov analiza Dockerfiles y Terraform.
 Las excepciones Checkov están acotadas y justificadas en el código; no omiten
 los gates de Trivy o SonarCloud.
