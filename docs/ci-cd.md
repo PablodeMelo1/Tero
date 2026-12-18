@@ -170,6 +170,23 @@ pruebas y escaneos. Los módulos Terraform se validan con
 `bash scripts/validate-infra.sh`. Las pruebas Go incluyen el módulo compartido
 `src/telemetry` y las de automatización incluyen la Lambda.
 
+Catalog y Orders usan `replace retail-store/telemetry => ../telemetry`.
+Al actualizar una dependencia compartida como `golang.org/x/net`, resolver
+primero `src/telemetry` y luego los servicios, conservando los tres pares
+`go.mod`/`go.sum` coherentes. Ejecutar `go mod tidy` en cada módulo y validar
+build y tests con `-mod=readonly`, como en Actions. El control de dependencias
+se repite desde la raíz con `bash scripts/trivy.sh fs . reports/dependencies.json`;
+requiere la versión de Trivy fijada en CI y una base de vulnerabilidades vigente.
+
+El escaneo del código no cubre la biblioteca estándar que Go incorpora al
+binario ni los paquetes del sistema operativo de las imágenes. Go se mantiene
+en 1.26.12 tanto en Actions como en los tres `toolchain` y las imágenes de
+compilación fijadas por digest. Los Dockerfiles Alpine exigen versiones mínimas
+corregidas de BusyBox, OpenSSL y, en Cart, Kerberos y SQLite. Al subir esos mínimos
+se invalida la capa de instalación anterior de Docker; reconstruir las seis
+imágenes y ejecutar `bash scripts/trivy.sh image IMAGEN reports/SERVICIO.json`
+antes de probar la integración con `scripts/ci-stack.sh` y publicar.
+
 La suite de scripts se ejecuta desde la raíz con
 `python3 -m unittest discover -s tests -v`.
 
